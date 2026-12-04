@@ -5,11 +5,11 @@
     "license": "proprietary",
     "require": {
         "php": ">=8.2",
-        "ext-pdo": "*",
-        "ext-mbstring": "*",
         "ext-fileinfo": "*",
         "ext-json": "*",
-        "phpmailer/phpmailer": "^6.9"
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "phpmailer/phpmailer": "^7.4"
     },
     "require-dev": {
         "phpunit/phpunit": "^11.0"
