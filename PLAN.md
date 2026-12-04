@@ -127,4 +127,5 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Livré : abonnement par appareil, liste et retrait des appareils, retrait à la déconnexion ; envoi après la réponse et rattrapage par `cron:run` ; manifeste et icônes (écran d'accueil, condition du push sur iPhone).
 - Choix : Web Push implémenté avec openssl + curl (pas de bibliothèque : 17 paquets évités), vérifié par le vecteur de la RFC 8291 ; clés VAPID générées automatiquement (`settings`) ; envoi limité aux services push connus (pas de SSRF).
 - Tests : 271 PHPUnit ; dans Chromium, affichage d'un push par le service worker, parcours activation → liste → déconnexion avec un service push simulé. Non testé ici : un envoi réel vers Google/Apple/Mozilla (réseau du conteneur) ni un iPhone réel.
+- Relecture finale indépendante : 1 point important (adresse d'abonnement contenant un octet nul : envoi du lot interrompu) et 5 mineurs ; tous corrigés (273 tests).
 - Aussi : PHPMailer 7.4 (8 failles publiées corrigées) ; page 503 explicite quand la base est injoignable (au lieu d'une erreur 419).

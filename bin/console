@@ -78,7 +78,11 @@ try {
             $cleaned['chat_orphans'] = $app->chatAttachments()->purgeOrphans();
             $cleaned['chat_departments'] = $app->channels()->syncDepartments();
             $cleaned['reminders'] = (new \App\Modules\Calendar\ReminderService($app->db(), $app->notifier(), (string) $app->config('app.timezone')))->run(new DateTimeImmutable('now', new DateTimeZone('UTC')));
-            $cleaned['push_sent'] = $app->push()->flush();
+            try {
+                $cleaned['push_sent'] = $app->push()->flush();
+            } catch (Throwable $e) {
+                $app->logger()->error('cron:run push : ' . $e->getMessage()); // ne bloque pas le reste de la tâche
+            }
             $app->db()->run(
                 "INSERT INTO settings (`key`, `value`, updated_at) VALUES ('cron_last_run', ?, UTC_TIMESTAMP())
                  ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), updated_at = VALUES(updated_at)",

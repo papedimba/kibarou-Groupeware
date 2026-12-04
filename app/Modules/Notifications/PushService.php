@@ -35,7 +35,8 @@ final class PushService
 
     public static function isAllowedEndpoint(string $endpoint): bool
     {
-        if (strlen($endpoint) > 500) {
+        // Caractères imprimables seulement : un octet nul ou un saut de ligne ferait échouer curl pour tout le lot.
+        if (strlen($endpoint) > 500 || preg_match('~^[\x21-\x7e]+$~', $endpoint) !== 1) {
             return false;
         }
         $p = parse_url($endpoint);
@@ -72,6 +73,10 @@ final class PushService
             throw new ValidationException(['endpoint' => 'Abonnement aux alertes invalide.']);
         }
         $hash = hash('sha256', $endpoint);
+        $known = $this->db->fetch('SELECT user_id, p256dh, auth FROM push_subscriptions WHERE endpoint_hash = ?', [$hash]);
+        if ($known !== null && (int) $known['user_id'] === $userId && $known['p256dh'] === $p256dh && $known['auth'] === $auth) {
+            return; // même appareil, rien de nouveau : on garde sa date d'ajout et sa dernière réception
+        }
         $this->db->transaction(function () use ($userId, $endpoint, $hash, $p256dh, $auth, $userAgent) {
             // Appareil déjà connu (éventuellement pour une autre personne) : il passe à la personne connectée.
             $this->db->run('DELETE FROM push_subscriptions WHERE endpoint_hash = ?', [$hash]);
@@ -92,7 +97,9 @@ final class PushService
                 $this->db->run('DELETE FROM push_subscriptions WHERE id IN (' . implode(',', $ids) . ')');
             }
         });
-        $this->audit->log($userId, 'push.device_added', 'user', $userId);
+        if ($known === null || (int) $known['user_id'] !== $userId) {
+            $this->audit->log($userId, 'push.device_added', 'user', $userId);
+        }
     }
 
     /** Désabonnement de l'appareil courant (bouton « Désactiver », déconnexion). */

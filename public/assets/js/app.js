@@ -166,7 +166,8 @@
     var bell = document.querySelector('[data-bell]');
     // Racine de l'application (installation possible dans un sous-dossier).
     var base = document.body.getAttribute('data-base') || '/';
-    var isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.navigator.standalone;
+    // iPadOS se présente comme un Mac : on le reconnaît à l'écran tactile.
+    var isIos = (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !window.navigator.standalone;
     if ('serviceWorker' in navigator && !isIos) {
         navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch(function () { /* sans service worker : repli new Notification */ });
     }
@@ -220,9 +221,13 @@
     // Alertes push (lot 3b) : abonnement de l'appareil, même intranet fermé ou téléphone verrouillé.
     var csrfInput = document.querySelector('input[name=_csrf]');
     var pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    // « ready » ne se résout jamais si l'enregistrement du service worker a échoué : on n'attend pas plus de 3 s.
+    function swReady() {
+        return Promise.race([navigator.serviceWorker.ready, new Promise(function (done) { setTimeout(function () { done(null); }, 3000); })]);
+    }
     function currentSubscription() {
         if (!pushSupported) { return Promise.resolve(null); }
-        return navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).catch(function () { return null; });
+        return swReady().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).catch(function () { return null; });
     }
     function postForm(path, fields) {
         var body = new URLSearchParams(fields);
@@ -270,8 +275,9 @@
                 say('Activation…');
                 Notification.requestPermission().then(function (perm) {
                     if (perm !== 'granted') { throw new Error('permission'); }
-                    return navigator.serviceWorker.ready;
+                    return swReady();
                 }).then(function (r) {
+                    if (!r) { throw new Error('sw'); }
                     return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pushBox.getAttribute('data-vapid-key')) });
                 }).then(sendSubscription).then(function () {
                     window.location.reload(); // la liste des appareils se met à jour
@@ -297,12 +303,12 @@
     }
     // Déconnexion : l'appareil cesse de recevoir les alertes de cette personne.
     document.querySelectorAll('form[action$="/logout"]').forEach(function (form) {
+        var started = false, sent = false;
+        var done = function () { if (!sent) { sent = true; form.submit(); } };
         form.addEventListener('submit', function (ev) {
-            if (form.dataset.pushChecked) { return; }
-            ev.preventDefault();
-            form.dataset.pushChecked = '1';
-            var sent = false;
-            var done = function () { if (!sent) { sent = true; form.submit(); } };
+            ev.preventDefault(); // form.submit() ne redéclenche pas cet évènement : un seul envoi, même après un double clic
+            if (started) { return; }
+            started = true;
             setTimeout(done, 2000); // ne jamais bloquer la déconnexion
             currentSubscription().then(function (sub) {
                 if (!sub) { return; }

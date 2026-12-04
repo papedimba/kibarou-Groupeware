@@ -173,7 +173,8 @@ final class App
             $this->db(),
             $this->audit(),
             $this->logger(),
-            (string) ($this->config['mail']['from_address'] ?? '') !== '' ? 'mailto:' . $this->config['mail']['from_address'] : (string) $this->config['app']['url'],
+            // Apple n'accepte que « mailto: » ou « https: » comme contact VAPID.
+            (string) ($this->config['mail']['from_address'] ?? '') !== '' ? 'mailto:' . $this->config['mail']['from_address'] : 'mailto:noreply@kibarouconstruction.com',
         ));
     }
 
@@ -183,12 +184,15 @@ final class App
         if (!isset($this->services[Notifier::class]) || !$this->notifier()->pushQueued()) {
             return;
         }
-        ignore_user_abort(true);
+        // Sans moyen de libérer le navigateur avant l'envoi, l'utilisateur attendrait : le CRON s'en charge.
         if (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         } elseif (function_exists('litespeed_finish_request')) {
             litespeed_finish_request();
+        } else {
+            return;
         }
+        ignore_user_abort(true);
         try {
             $this->push()->flush();
         } catch (Throwable $e) {

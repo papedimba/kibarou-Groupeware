@@ -40,7 +40,7 @@ final class PushTest extends IntegrationTestCase
             $this->assertTrue(PushService::isAllowedEndpoint($ok), $ok);
         }
         foreach (['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.com/x', 'https://evil.com/?fcm.googleapis.com', 'https://127.0.0.1/x', 'https://fcm.googleapis.com:8443/x',
-            'https://user@fcm.googleapis.com/x', 'https://push.apple.com/x', 'file:///etc/passwd', 'https://evil.com#.push.apple.com'] as $bad) {
+            'https://user@fcm.googleapis.com/x', "https://fcm.googleapis.com/x\0y", "https://fcm.googleapis.com/x\r\nHost: evil", 'https://fcm.googleapis.com/a b', 'https://push.apple.com/x', 'file:///etc/passwd', 'https://evil.com#.push.apple.com'] as $bad) {
             $this->assertFalse(PushService::isAllowedEndpoint($bad), $bad);
         }
     }
@@ -76,6 +76,18 @@ final class PushTest extends IntegrationTestCase
         $this->assertSame(0, $this->service()->flush(), 'envoyée une seule fois');
         $this->assertNotNull($this->app->db()->value('SELECT last_success_at FROM push_subscriptions'));
         $this->assertSame('Android · Chrome', $this->app->db()->value('SELECT device_label FROM push_subscriptions'));
+    }
+
+    public function testResubscribingSameDeviceKeepsItsHistory(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $sub = $this->subscription();
+        $this->service()->subscribe($a, $sub, '');
+        $this->app->db()->run("UPDATE push_subscriptions SET created_at = '2026-01-01 08:00:00', last_success_at = '2026-01-02 08:00:00'");
+        $this->service()->subscribe($a, $sub, '');
+        $row = $this->app->db()->fetch('SELECT created_at, last_success_at FROM push_subscriptions');
+        $this->assertSame(['2026-01-01 08:00:00', '2026-01-02 08:00:00'], [$row['created_at'], $row['last_success_at']]);
+        $this->assertSame(1, (int) $this->app->db()->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'push.device_added'"));
     }
 
     public function testNoPushWhenAlertDisabledOrNoDevice(): void

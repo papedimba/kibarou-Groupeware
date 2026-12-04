@@ -96,26 +96,26 @@ final class WebPush
             try {
                 $body = self::encrypt($m['payload'], $m['p256dh'], $m['auth']);
                 $auth = $this->authorization($m['endpoint']);
-            } catch (RuntimeException) {
-                continue;
+                $h = curl_init($m['endpoint']);
+                curl_setopt_array($h, [
+                    CURLOPT_POST => true,
+                    CURLOPT_POSTFIELDS => $body,
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_CONNECTTIMEOUT => 3,
+                    CURLOPT_TIMEOUT => 5,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+                    CURLOPT_HTTPHEADER => [
+                        'Authorization: ' . $auth,
+                        'Content-Encoding: aes128gcm',
+                        'Content-Type: application/octet-stream',
+                        'TTL: ' . $m['ttl'],
+                        'Urgency: ' . $m['urgency'],
+                    ],
+                ]);
+            } catch (\Throwable) {
+                continue; // un abonnement défectueux ne bloque pas les autres
             }
-            $h = curl_init($m['endpoint']);
-            curl_setopt_array($h, [
-                CURLOPT_POST => true,
-                CURLOPT_POSTFIELDS => $body,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_CONNECTTIMEOUT => 3,
-                CURLOPT_TIMEOUT => 5,
-                CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-                CURLOPT_HTTPHEADER => [
-                    'Authorization: ' . $auth,
-                    'Content-Encoding: aes128gcm',
-                    'Content-Type: application/octet-stream',
-                    'TTL: ' . $m['ttl'],
-                    'Urgency: ' . $m['urgency'],
-                ],
-            ]);
             curl_multi_add_handle($multi, $h);
             $handles[$i] = $h;
         }

@@ -53,6 +53,19 @@ final class WebPushTest extends TestCase
         $this->assertSame(1, openssl_verify($m[1] . '.' . $m[2], $der, $public, OPENSSL_ALGO_SHA256));
     }
 
+    /** Un abonnement défectueux (octet nul, clés invalides) donne 0 sans interrompre le lot, ni réseau. */
+    public function testBrokenSubscriptionDoesNotAbortBatch(): void
+    {
+        $keys = WebPush::generateKeys();
+        $push = new WebPush($keys['public'], $keys['private'], 'mailto:test@kibarou.test');
+        $ec = openssl_pkey_get_details(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']))['ec'];
+        $good = ['p256dh' => WebPush::b64u("\x04" . $ec['x'] . $ec['y']), 'auth' => WebPush::b64u(random_bytes(16)), 'payload' => '{}', 'ttl' => 60, 'urgency' => 'normal'];
+        $this->assertSame([0, 0], $push->send([
+            ['endpoint' => "https://fcm.googleapis.com/x\0y", ...$good],
+            ['endpoint' => 'https://fcm.googleapis.com/x', ...$good, 'p256dh' => 'invalide'],
+        ]));
+    }
+
     public function testRejectsInvalidSubscriptionKeys(): void
     {
         $this->expectException(\RuntimeException::class);
