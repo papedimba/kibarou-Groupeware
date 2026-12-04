@@ -16,6 +16,8 @@ Options -Indexes -MultiViews
     Require all denied
 </FilesMatch>
 
+AddType application/manifest+json .webmanifest
+
 <IfModule mod_headers.c>
     Header always set X-Content-Type-Options "nosniff"
     <FilesMatch "\.(css|js|woff2|svg|png|jpg|webp)$">

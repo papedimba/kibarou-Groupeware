@@ -217,18 +217,103 @@
         document.addEventListener('visibilitychange', function () { if (!document.hidden) { poll(); } });
     }
 
-    // Préférences : activation des alertes du navigateur.
-    document.querySelectorAll('[data-enable-alerts]').forEach(function (btn) {
-        var status = document.querySelector('[data-alerts-status]');
-        var say = function (t) { if (status) { status.textContent = t; } };
-        if (isIos) { btn.hidden = true; say('Sur iPhone, les alertes seront disponibles quand l\'intranet pourra être installé sur l\'écran d\'accueil.'); return; }
-        if (!('Notification' in window)) { btn.hidden = true; say('Ce navigateur ne prend pas en charge les alertes.'); return; }
-        var show = function () {
-            if (Notification.permission === 'granted') { btn.hidden = true; say('Les alertes sont activées sur cet appareil.'); }
-            else if (Notification.permission === 'denied') { btn.hidden = true; say('Les alertes sont bloquées dans les réglages de ce navigateur pour ce site.'); }
+    // Alertes push (lot 3b) : abonnement de l'appareil, même intranet fermé ou téléphone verrouillé.
+    var csrfInput = document.querySelector('input[name=_csrf]');
+    var pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    function currentSubscription() {
+        if (!pushSupported) { return Promise.resolve(null); }
+        return navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).catch(function () { return null; });
+    }
+    function postForm(path, fields) {
+        var body = new URLSearchParams(fields);
+        body.append('_csrf', csrfInput ? csrfInput.value : '');
+        return fetch(base + path, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+            .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r; });
+    }
+    function sendSubscription(sub) {
+        var json = sub.toJSON();
+        return postForm('api/push/subscribe', { endpoint: json.endpoint, 'keys[p256dh]': json.keys.p256dh, 'keys[auth]': json.keys.auth });
+    }
+    function keyBytes(b64) {
+        var raw = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+        var out = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) { out[i] = raw.charCodeAt(i); }
+        return out;
+    }
+    var pushBox = document.querySelector('[data-push]');
+    if (pushBox) {
+        var enableBtn = pushBox.querySelector('[data-push-enable]');
+        var disableBtn = pushBox.querySelector('[data-push-disable]');
+        var status = pushBox.querySelector('[data-alerts-status]');
+        var say = function (t) { status.textContent = t; };
+        var refresh = function () {
+            return currentSubscription().then(function (sub) {
+                enableBtn.hidden = !!sub;
+                disableBtn.hidden = !sub;
+                if (sub) { say('Les alertes sont activées sur cet appareil.'); }
+                else if (Notification.permission === 'denied') { enableBtn.hidden = true; say('Les alertes sont bloquées dans les réglages de ce navigateur pour ce site.'); }
+                else { say(''); }
+                return sub;
+            });
         };
-        show();
-        btn.addEventListener('click', function () { Notification.requestPermission().then(show); });
+        if (isIos) {
+            enableBtn.hidden = true;
+            say('Sur iPhone : touchez Partager puis « Sur l\'écran d\'accueil », ouvrez l\'intranet depuis la nouvelle icône, puis revenez sur cette page pour activer les alertes.');
+        } else if (!pushSupported) {
+            enableBtn.hidden = true;
+            say('Ce navigateur ne prend pas en charge les alertes.');
+        } else {
+            // Appareil déjà abonné : on renvoie l'abonnement (il a pu changer ou passer d'une personne à l'autre).
+            refresh().then(function (sub) { if (sub) { sendSubscription(sub).catch(function () {}); } });
+            enableBtn.addEventListener('click', function () {
+                enableBtn.disabled = true;
+                say('Activation…');
+                Notification.requestPermission().then(function (perm) {
+                    if (perm !== 'granted') { throw new Error('permission'); }
+                    return navigator.serviceWorker.ready;
+                }).then(function (r) {
+                    return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(pushBox.getAttribute('data-vapid-key')) });
+                }).then(sendSubscription).then(function () {
+                    window.location.reload(); // la liste des appareils se met à jour
+                }).catch(function (e) {
+                    enableBtn.disabled = false;
+                    refresh().then(function () {
+                        if (e.message !== 'permission') { say('L\'activation a échoué. Vérifiez votre connexion et réessayez.'); }
+                    });
+                });
+            });
+            disableBtn.addEventListener('click', function () {
+                disableBtn.disabled = true;
+                currentSubscription().then(function (sub) {
+                    if (!sub) { return null; }
+                    var endpoint = sub.endpoint;
+                    return sub.unsubscribe().then(function () { return postForm('api/push/unsubscribe', { endpoint: endpoint }); });
+                }).then(function () { window.location.reload(); }).catch(function () {
+                    disableBtn.disabled = false;
+                    say('La désactivation a échoué. Réessayez.');
+                });
+            });
+        }
+    }
+    // Déconnexion : l'appareil cesse de recevoir les alertes de cette personne.
+    document.querySelectorAll('form[action$="/logout"]').forEach(function (form) {
+        form.addEventListener('submit', function (ev) {
+            if (form.dataset.pushChecked) { return; }
+            ev.preventDefault();
+            form.dataset.pushChecked = '1';
+            var sent = false;
+            var done = function () { if (!sent) { sent = true; form.submit(); } };
+            setTimeout(done, 2000); // ne jamais bloquer la déconnexion
+            currentSubscription().then(function (sub) {
+                if (!sub) { return; }
+                var input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'push_endpoint';
+                input.value = sub.endpoint;
+                form.appendChild(input);
+                return sub.unsubscribe();
+            }).catch(function () {}).then(done);
+        });
     });
 
     // Soumission automatique des filtres : <select data-autosubmit>

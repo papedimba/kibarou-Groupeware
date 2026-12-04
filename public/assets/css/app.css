@@ -230,6 +230,10 @@ img.kb-avatar { object-fit: cover; display: inline-block; }
 .kb-pref-label { font-weight: 600; }
 .kb-pref-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .kb-pref-controls .form-select { width: auto; min-width: 15rem; }
+.kb-device { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .6rem 0; }
+.kb-device + .kb-device { border-top: 1px solid var(--kb-gray-200); }
+.kb-device .btn-sm { min-height: 44px; }
+[data-push] [data-push-enable], [data-push] [data-push-disable] { min-height: 44px; }
 
 /* Messagerie : deux colonnes sur PC ; sur téléphone, la liste OU la conversation en plein écran. */
 .kb-nav-badge { margin-left: auto; min-width: 1.3rem; height: 1.3rem; padding: 0 .35rem; border-radius: 999px; background: #c2410c; color: #fff; font-size: .72rem; font-weight: 700; line-height: 1.3rem; text-align: center; }

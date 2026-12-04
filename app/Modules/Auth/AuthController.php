@@ -31,6 +31,11 @@ final class AuthController extends Controller
 
     public function logout(Request $request): Response
     {
+        // L'appareil ne reçoit plus les alertes de la personne qui se déconnecte (rempli par app.js).
+        $user = $this->app->auth()->user();
+        if ($user !== null && $request->str('push_endpoint') !== '') {
+            $this->app->push()->unsubscribe((int) $user['id'], $request->str('push_endpoint'));
+        }
         $this->app->auth()->logout();
         return Response::redirect(url('/login'));
     }

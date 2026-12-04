@@ -51,7 +51,8 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 7. Documents | Dossiers, versions, permissions, corbeille, téléchargement sécurisé, recherche | ⏳ |
 | 8. Annonces | Ciblage par service, publication différée, expiration, accusés de lecture | ⏳ |
 | 9. Workflows | Définitions configurables (étapes, validateurs), demandes, historique ; modèles congé, matériel, véhicule, informatique | ⏳ |
-| 10. Durcissement + mise en production | Revue de sécurité, tests de charge du polling, sauvegardes automatisées, PWA (manifest, service worker) | ⏳ |
+| 3b. Notifications push | Alertes téléphone verrouillé / navigateur fermé (Web Push), sans texte des messages ; installation sur l'écran d'accueil | ✅ |
+| 10. Durcissement + mise en production | Revue de sécurité, tests de charge du polling, sauvegardes automatisées, PWA hors ligne (cache) | ⏳ |
 
 Ordre justifié : l'annuaire et les notifications sont des dépendances de la messagerie, des tâches et des workflows.
 
@@ -120,3 +121,10 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Tests : 260 PHPUnit ; test de fumée à deux comptes (invitation, réponse, disponibilités sans détail).
 - Relecture finale indépendante : 5 points importants et 7 mineurs vérifiés ; importants corrigés, mineurs reportés (voir le bilan du lot).
 - Fuseau horaire de l'entreprise confirmé : Abidjan (`APP_TIMEZONE=Africa/Abidjan`, valeur par défaut).
+
+### Lot 3b — Notifications push — 04/12/2026
+- Conception : `docs/superpowers/specs/2026-12-04-notifications-push-design.md` (option A de l'utilisateur : qui écrit et où, jamais le texte).
+- Livré : abonnement par appareil, liste et retrait des appareils, retrait à la déconnexion ; envoi après la réponse et rattrapage par `cron:run` ; manifeste et icônes (écran d'accueil, condition du push sur iPhone).
+- Choix : Web Push implémenté avec openssl + curl (pas de bibliothèque : 17 paquets évités), vérifié par le vecteur de la RFC 8291 ; clés VAPID générées automatiquement (`settings`) ; envoi limité aux services push connus (pas de SSRF).
+- Tests : 271 PHPUnit ; dans Chromium, affichage d'un push par le service worker, parcours activation → liste → déconnexion avec un service push simulé. Non testé ici : un envoi réel vers Google/Apple/Mozilla (réseau du conteneur) ni un iPhone réel.
+- Aussi : PHPMailer 7.4 (8 failles publiées corrigées) ; page 503 explicite quand la base est injoignable (au lieu d'une erreur 419).

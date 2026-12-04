@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Integration;
+
+use App\Modules\Notifications\PushService;
+use App\Modules\Notifications\WebPush;
+
+final class PushTest extends IntegrationTestCase
+{
+    /** @var list<array<string,mixed>> */
+    private array $sent = [];
+    private int $reply = 201;
+
+    private function service(): PushService
+    {
+        return new PushService($this->app->db(), $this->app->audit(), $this->app->logger(), 'mailto:test@kibarou.test', function (array $messages) {
+            array_push($this->sent, ...$messages);
+            return array_fill(0, count($messages), $this->reply);
+        });
+    }
+
+    /** @return array<string,mixed> */
+    private function subscription(string $endpoint = 'https://fcm.googleapis.com/fcm/send/abc'): array
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $ec = openssl_pkey_get_details($key)['ec'];
+        return ['endpoint' => $endpoint, 'keys' => ['p256dh' => WebPush::b64u("\x04" . $ec['x'] . $ec['y']), 'auth' => WebPush::b64u(random_bytes(16))]];
+    }
+
+    private function u(int $id): array
+    {
+        return $this->app->db()->fetch('SELECT * FROM users WHERE id = ?', [$id]);
+    }
+
+    public function testOnlyKnownPushServicesAreAccepted(): void
+    {
+        foreach (['https://fcm.googleapis.com/fcm/send/x', 'https://updates.push.services.mozilla.com/wpush/v2/x', 'https://web.push.apple.com/QF', 'https://wns2-par02p.notify.windows.com/w/?token=x'] as $ok) {
+            $this->assertTrue(PushService::isAllowedEndpoint($ok), $ok);
+        }
+        foreach (['http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.com/x', 'https://evil.com/?fcm.googleapis.com', 'https://127.0.0.1/x', 'https://fcm.googleapis.com:8443/x',
+            'https://user@fcm.googleapis.com/x', 'https://push.apple.com/x', 'file:///etc/passwd', 'https://evil.com#.push.apple.com'] as $bad) {
+            $this->assertFalse(PushService::isAllowedEndpoint($bad), $bad);
+        }
+    }
+
+    public function testSubscribeThroughApiAndInvalidInputRefused(): void
+    {
+        $this->createUser('a@kibarou.test');
+        $this->login('a@kibarou.test', 'Motdepasse123');
+        $r = $this->post('/api/push/subscribe', $this->subscription());
+        $this->assertSame(200, $r->status, $r->body);
+        $r = $this->post('/api/push/subscribe', $this->subscription('https://evil.com/collect'));
+        $this->assertSame(422, $r->status);
+        $page = $this->get('/profile/notifications');
+        $this->assertStringContainsString('Appareil inconnu', $page->body, 'appareil listé (navigateur de test sans libellé connu)');
+        $this->assertSame(1, (int) $this->app->db()->value('SELECT COUNT(*) FROM push_subscriptions'));
+    }
+
+    public function testChatMessageIsPushedOnceWithoutItsText(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $b = $this->createUser('b@kibarou.test', ['collaborateur'], 'Motdepasse123', ['first_name' => 'Awa', 'last_name' => 'Koné']);
+        $this->service()->subscribe($a, $this->subscription(), 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0 Mobile Safari/537.36');
+        $cid = $this->app->chat()->directWith($this->u($b), $a);
+        $this->app->chat()->send($this->u($b), $cid, 'Le béton arrive demain à 7 h');
+        $this->assertTrue($this->app->notifier()->pushQueued());
+
+        $this->assertSame(1, $this->service()->flush());
+        $this->assertCount(1, $this->sent);
+        $payload = json_decode($this->sent[0]['payload'], true);
+        $this->assertSame('Nouveau message de Awa Koné', $payload['body']);
+        $this->assertSame("/chat/$cid", $payload['url']);
+        $this->assertStringNotContainsString('béton', $this->sent[0]['payload']);
+        $this->assertSame(0, $this->service()->flush(), 'envoyée une seule fois');
+        $this->assertNotNull($this->app->db()->value('SELECT last_success_at FROM push_subscriptions'));
+        $this->assertSame('Android · Chrome', $this->app->db()->value('SELECT device_label FROM push_subscriptions'));
+    }
+
+    public function testNoPushWhenAlertDisabledOrNoDevice(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $b = $this->createUser('b@kibarou.test');
+        $this->app->notifier()->notify($a, 'chat.message', 'Sans appareil', '/chat/1');
+        $this->service()->subscribe($a, $this->subscription(), '');
+        $this->app->notifier()->savePreferences($a, ['email' => [], 'browser' => []]); // toutes les alertes décochées
+        $this->app->notifier()->notify($a, 'chat.message', 'Alerte décochée', '/chat/1');
+        $this->assertSame(0, (int) $this->app->db()->value("SELECT COUNT(*) FROM notifications WHERE push_status <> 'none'"));
+        $this->assertSame(0, $this->service()->flush());
+        $this->assertSame([], $this->sent);
+        unset($b);
+    }
+
+    public function testGoneSubscriptionDeletedAndStaleNotificationSkipped(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $this->service()->subscribe($a, $this->subscription(), '');
+        $old = $this->app->notifier()->notify($a, 'chat.message', 'Ancienne', '/chat/1');
+        $this->app->db()->run('UPDATE notifications SET created_at = UTC_TIMESTAMP() - INTERVAL 20 MINUTE WHERE id = ?', [$old]);
+        $this->app->notifier()->notify($a, 'chat.message', 'Récente', '/chat/2');
+        $this->reply = 410;
+        $this->assertSame(0, $this->service()->flush());
+        $this->assertCount(1, $this->sent, 'la notification de plus de 15 minutes n\'est pas envoyée');
+        $this->assertStringContainsString('Récente', $this->sent[0]['payload']);
+        $this->assertSame(0, (int) $this->app->db()->value('SELECT COUNT(*) FROM push_subscriptions'), '410 : abonnement supprimé');
+    }
+
+    public function testSharedDeviceMovesToNewUserAndLogoutRemovesIt(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $b = $this->createUser('b@kibarou.test');
+        $sub = $this->subscription();
+        $this->service()->subscribe($a, $sub, '');
+        $this->service()->subscribe($b, $sub, '');
+        $this->assertSame([$b], array_map('intval', array_column($this->app->db()->fetchAll('SELECT user_id FROM push_subscriptions'), 'user_id')));
+
+        $this->login('b@kibarou.test', 'Motdepasse123');
+        $this->post('/logout', ['push_endpoint' => $sub['endpoint']]);
+        $this->assertSame(0, (int) $this->app->db()->value('SELECT COUNT(*) FROM push_subscriptions'));
+    }
+
+    public function testAtMostTenDevicesAndRemovalLimitedToOwner(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $b = $this->createUser('b@kibarou.test');
+        for ($i = 0; $i < 12; $i++) {
+            $this->service()->subscribe($a, $this->subscription("https://fcm.googleapis.com/fcm/send/$i"), '');
+        }
+        $this->assertSame(PushService::MAX_DEVICES, (int) $this->app->db()->value('SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?', [$a]));
+        $id = (int) $this->app->db()->value('SELECT MAX(id) FROM push_subscriptions');
+        $this->service()->remove($b, $id);
+        $this->assertSame(PushService::MAX_DEVICES, (int) $this->app->db()->value('SELECT COUNT(*) FROM push_subscriptions'), 'pas l\'appareil d\'un autre');
+        $this->service()->remove($a, $id);
+        $this->assertSame(PushService::MAX_DEVICES - 1, (int) $this->app->db()->value('SELECT COUNT(*) FROM push_subscriptions'));
+    }
+}

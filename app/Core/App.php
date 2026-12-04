@@ -16,6 +16,7 @@ use App\Modules\Directory\AvatarService;
 use App\Modules\Directory\DirectoryRepository;
 use App\Modules\Directory\PresenceService;
 use App\Modules\Notifications\Notifier;
+use App\Modules\Notifications\PushService;
 use App\Services\AuditLogger;
 use App\Services\MailQueue;
 use App\Services\Rbac;
@@ -164,6 +165,35 @@ final class App
     public function notifier(): Notifier
     {
         return $this->service(Notifier::class, fn () => new Notifier($this->db(), $this->mailQueue(), (string) $this->config['app']['url']));
+    }
+
+    public function push(): PushService
+    {
+        return $this->service(PushService::class, fn () => new PushService(
+            $this->db(),
+            $this->audit(),
+            $this->logger(),
+            (string) ($this->config['mail']['from_address'] ?? '') !== '' ? 'mailto:' . $this->config['mail']['from_address'] : (string) $this->config['app']['url'],
+        ));
+    }
+
+    /** Après l'envoi de la réponse : notifications push mises en file par cette requête (l'utilisateur n'attend pas). */
+    public function afterResponse(): void
+    {
+        if (!isset($this->services[Notifier::class]) || !$this->notifier()->pushQueued()) {
+            return;
+        }
+        ignore_user_abort(true);
+        if (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        } elseif (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        }
+        try {
+            $this->push()->flush();
+        } catch (Throwable $e) {
+            $this->logger()->error('Envoi push : ' . $e->getMessage()); // le CRON reprendra
+        }
     }
 
     public function presence(): PresenceService

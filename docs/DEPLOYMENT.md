@@ -5,7 +5,7 @@ Cible : `https://gw.kibarouconstruction.com`. Les points marqués **[à vérifie
 
 ## 1. Prérequis
 
-- PHP ≥ 8.2 avec `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `json` (et `intl` recommandé) **[à vérifier]**
+- PHP ≥ 8.2 avec `pdo_mysql`, `mbstring`, `fileinfo`, `openssl`, `curl` (notifications push), `json` (et `intl` recommandé) **[à vérifier]**
 - MySQL 8+ ou MariaDB 10.4+ : une base vide en `utf8mb4_unicode_ci` et un utilisateur dédié avec les droits sur cette base uniquement
 - Apache avec `mod_rewrite` et `.htaccess` autorisés **[à vérifier]**
 - Certificat TLS actif sur le sous-domaine (Let's Encrypt via le panneau)

@@ -47,6 +47,9 @@ return static function (Router $r): void {
         $r->post('/notifications/{id}/open', [NotificationsController::class, 'open']);
         $r->get('/profile/notifications', [NotificationsController::class, 'preferences']);
         $r->post('/profile/notifications', [NotificationsController::class, 'savePreferences']);
+        $r->post('/profile/notifications/devices/{id}/delete', [NotificationsController::class, 'removeDevice']);
+        $r->post('/api/push/subscribe', [NotificationsController::class, 'pushSubscribe']);
+        $r->post('/api/push/unsubscribe', [NotificationsController::class, 'pushUnsubscribe']);
 
         $r->get('/profile', [ProfileController::class, 'show']);
         $r->post('/profile', [ProfileController::class, 'update']);

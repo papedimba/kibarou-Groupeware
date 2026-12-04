@@ -13,6 +13,8 @@ use App\Services\MailQueue;
  */
 final class Notifier
 {
+    private bool $pushQueued = false;
+
     public function __construct(private readonly Database $db, private readonly MailQueue $mail, private readonly string $appUrl)
     {
     }
@@ -27,6 +29,7 @@ final class Notifier
         }
         // Liens internes uniquement : ni URL absolue, ni « //hôte », ni « /\hôte » (les navigateurs lisent \ comme /).
         $url = $url !== null && preg_match('#^/(?![/\\\\])#', $url) ? mb_substr($url, 0, 255) : null;
+        $push = $pref['browser'] && $this->db->value('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', [$userId]) !== null;
         $status = match ($pref['email']) {
             'immediate' => 'queued',
             'digest' => 'digest_pending',
@@ -41,7 +44,9 @@ final class Notifier
             'actor_id' => $actorId,
             'created_at' => now_utc(),
             'email_status' => $status,
+            'push_status' => $push ? 'pending' : 'none',
         ]);
+        $this->pushQueued = $this->pushQueued || $push;
         if ($status === 'queued') {
             $base = rtrim($this->appUrl, '/');
             $this->mail->push((string) $user['email'], $title, implode("\n\n", array_filter([
@@ -91,6 +96,12 @@ final class Notifier
                 [$userId, $type, in_array($choice, ['immediate', 'digest', 'off'], true) ? $choice : $current[$type]['email'], isset($browser[$type]) ? 1 : 0],
             );
         }
+    }
+
+    /** Vrai si cette requête a mis au moins une notification push en file (envoi après la réponse). */
+    public function pushQueued(): bool
+    {
+        return $this->pushQueued;
     }
 
     /** Id de la dernière notification de la personne (point de départ de l'interrogation). */

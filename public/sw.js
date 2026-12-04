@@ -1,9 +1,24 @@
-// Service worker d'affichage seulement (lot 3) : montre les alertes et gère le clic.
-// Pas de cache ni de push : le lot 10 enrichira ce fichier.
+// Service worker : alertes de l'onglet ouvert (lot 3), notifications push (lot 3b) et clic.
+// Pas de cache : le lot 10 enrichira ce fichier.
 'use strict';
 
 self.addEventListener('install', function () { self.skipWaiting(); });
 self.addEventListener('activate', function (event) { event.waitUntil(self.clients.claim()); });
+
+// Push : titre et lien seulement (jamais le texte d'un message). Même étiquette que l'alerte de l'onglet :
+// si les deux arrivent, la seconde remplace la première sans nouvelle sonnerie.
+self.addEventListener('push', function (event) {
+    var data = {};
+    try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+    var path = typeof data.url === 'string' && data.url.charAt(0) === '/' ? data.url.slice(1) : 'notifications';
+    event.waitUntil(self.registration.showNotification(data.title || 'Kibarou Groupware', {
+        body: data.body || 'Nouvelle notification',
+        tag: data.tag || undefined,
+        icon: self.registration.scope + 'assets/img/icon-192.png',
+        badge: self.registration.scope + 'assets/img/badge-72.png',
+        data: { url: new URL(path, self.registration.scope).href }
+    }));
+});
 
 self.addEventListener('notificationclick', function (event) {
     event.notification.close();

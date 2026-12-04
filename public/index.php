@@ -17,3 +17,4 @@ $router = new Router();
 (require $root . '/routes/web.php')($router);
 
 $app->handle(Request::fromGlobals((string) $app->config('app.base_path', '')), $router)->send();
+$app->afterResponse();

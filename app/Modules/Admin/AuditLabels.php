@@ -41,6 +41,8 @@ final class AuditLabels
         'chat.channel_updated' => 'Salon modifié',
         'chat.channel_archived' => 'Salon archivé',
         'calendar.event_cancelled' => 'Évènement annulé',
+        'push.device_added' => 'Appareil ajouté aux alertes',
+        'push.device_removed' => 'Appareil retiré des alertes',
         'calendar.feed_generated' => 'Lien d\'abonnement au calendrier créé',
         'profile.photo_updated' => 'Photo modifiée',
         'user.photo_removed' => 'Photo retirée',

@@ -57,6 +57,8 @@ final class NotificationsController extends Controller
         return $this->view('notifications/preferences', [
             'currentPath' => '/profile',
             'prefs' => $this->app->notifier()->preferences((int) $this->user()['id']),
+            'devices' => $this->app->push()->devices((int) $this->user()['id']),
+            'vapidKey' => $this->app->push()->publicKey(),
         ]);
     }
 
@@ -64,6 +66,25 @@ final class NotificationsController extends Controller
     {
         $this->app->notifier()->savePreferences((int) $this->user()['id'], $request->post);
         return $this->redirect('/profile/notifications', 'Préférences enregistrées.');
+    }
+
+    /** Abonnement push de l'appareil courant (PushSubscription.toJSON() envoyé en formulaire). */
+    public function pushSubscribe(Request $request): Response
+    {
+        $this->app->push()->subscribe((int) $this->user()['id'], $request->post, $request->userAgent());
+        return Response::json(['ok' => true]);
+    }
+
+    public function pushUnsubscribe(Request $request): Response
+    {
+        $this->app->push()->unsubscribe((int) $this->user()['id'], $request->str('endpoint'));
+        return Response::json(['ok' => true]);
+    }
+
+    public function removeDevice(Request $request): Response
+    {
+        $this->app->push()->remove((int) $this->user()['id'], $this->id($request));
+        return $this->redirect('/profile/notifications', 'Appareil retiré : il ne recevra plus d\'alertes.');
     }
 
     /** Marque lue puis ouvre la page concernée. Seul le destinataire y a accès. */
