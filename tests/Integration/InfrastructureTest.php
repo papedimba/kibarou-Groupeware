@@ -51,6 +51,21 @@ final class InfrastructureTest extends IntegrationTestCase
         $this->assertSame(1, (int) $db->value('SELECT COUNT(*) FROM login_attempts'));
     }
 
+    /** Base injoignable : message clair (503) au lieu d'une page de connexion dont le formulaire échouera en 419. */
+    public function testUnreachableDatabaseGives503(): void
+    {
+        $app = \App\Core\App::boot(dirname(__DIR__, 2), [
+            'app' => ['env' => 'testing', 'debug' => false, 'url' => 'https://gw.test', 'base_path' => ''],
+            'db' => ['host' => '127.0.0.1', 'port' => 3306, 'name' => 'kibarou_test', 'user' => 'kibarou', 'pass' => 'mauvais-mot-de-passe'],
+            'paths' => ['storage' => sys_get_temp_dir() . '/kibarou-test-storage'],
+        ]);
+        $r = $app->handle(new \App\Core\Request('GET', '/login', [], [], [], [], ['REMOTE_ADDR' => '10.0.0.1']), $this->router);
+        $this->assertSame(503, $r->status);
+        $this->assertStringContainsString('base de données', $r->body);
+        $this->assertStringNotContainsString('mauvais-mot-de-passe', $r->body);
+        $this->assertSame([], $r->cookies);
+    }
+
     public function testUnknownRouteGives404WithoutTechnicalDetails(): void
     {
         $r = $this->get('/n-existe-pas');

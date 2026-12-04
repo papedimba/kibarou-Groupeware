@@ -217,6 +217,11 @@ final class App
             $this->session()->save($response);
         } catch (Throwable $e) {
             $this->logger()->error('Échec de sauvegarde de session : ' . $e->getMessage());
+            // Sans session enregistrée, tout formulaire échouerait en 419 « session expirée » : on dit la vraie cause.
+            $response = (new ErrorHandler($this))->render(
+                new HttpException(503, 'Service indisponible : la base de données ne répond pas. Réessayez dans quelques minutes ; si cela persiste, prévenez l\'administrateur.'),
+                $request,
+            );
         }
         SecurityHeaders::apply($response, (bool) $this->config['session']['secure']);
         return $response;
