@@ -25,6 +25,12 @@ $id = (int) $target['id'];
                 <button class="btn btn-outline-secondary" type="submit"><i data-lucide="key-round" aria-hidden="true"></i> Lien de réinitialisation</button>
             </form>
             <?php if ($id !== (int) $currentUser['id']): ?>
+                <form method="post" action="<?= e(url("/admin/users/$id/temp-password")) ?>" data-confirm="Remplacer le mot de passe de <?= e($name) ?> par un mot de passe temporaire ? Son mot de passe actuel ne fonctionnera plus et ses sessions ouvertes seront fermées. À utiliser quand l'email n'est pas disponible." data-confirm-action="Définir">
+                    <?= csrf_field() ?>
+                    <button class="btn btn-outline-secondary" type="submit"><i data-lucide="key-square" aria-hidden="true"></i> Mot de passe temporaire</button>
+                </form>
+            <?php endif; ?>
+            <?php if ($id !== (int) $currentUser['id']): ?>
                 <form method="post" action="<?= e(url("/admin/users/$id/status")) ?>" data-confirm="<?= $active ? 'Désactiver le compte de ' . e($name) . ' ? Cette personne sera déconnectée immédiatement. Vous pourrez réactiver le compte.' : 'Réactiver le compte de ' . e($name) . ' ?' ?>" data-confirm-action="<?= $active ? 'Désactiver' : 'Activer' ?>"<?= $active ? ' data-confirm-danger' : '' ?>>
                     <?= csrf_field() ?>
                     <input type="hidden" name="status" value="<?= $active ? 'disabled' : 'active' ?>">

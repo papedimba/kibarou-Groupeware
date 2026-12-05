@@ -132,6 +132,7 @@ return static function (Router $r): void {
                 $r->post('/admin/users/{id}', [UsersController::class, 'update']);
                 $r->post('/admin/users/{id}/status', [UsersController::class, 'toggleStatus']);
                 $r->post('/admin/users/{id}/reset-link', [UsersController::class, 'sendReset']);
+                $r->post('/admin/users/{id}/temp-password', [UsersController::class, 'tempPassword']);
                 $r->post('/admin/users/{id}/photo', [UsersController::class, 'uploadPhoto']);
                 $r->post('/admin/users/{id}/photo/delete', [UsersController::class, 'deletePhoto']);
                 $r->get('/admin/users/{id}/handover', [UsersController::class, 'handover']);

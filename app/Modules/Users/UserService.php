@@ -166,6 +166,35 @@ final class UserService
         $this->audit->log((int) $actor['id'], 'user.reset_link_sent', 'user', $id);
     }
 
+    /**
+     * Remplace le mot de passe par un mot de passe temporaire généré (dépannage sans email) et le retourne.
+     * La personne devra le changer ; ses sessions et ses liens de réinitialisation en cours sont annulés.
+     * @param array<string,mixed> $actor
+     */
+    public function setTemporaryPassword(int $id, array $actor): string
+    {
+        $target = $this->users->find($id) ?? throw new HttpException(404);
+        $this->guardTarget($target, $actor);
+        if ($id === (int) $actor['id']) {
+            throw new ValidationException(['password' => 'Pour votre propre compte, utilisez « Mon profil › Mot de passe ».']);
+        }
+        // Même alphabet que le bouton « Générer » (sans 0/O, 1/l/I).
+        $chars = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        do {
+            $password = '';
+            for ($i = 0; $i < 14; $i++) {
+                $password .= $chars[random_int(0, strlen($chars) - 1)];
+            }
+        } while (PasswordPolicy::check($password, $this->passwordMinLength, (string) $target['email']) !== null);
+        $this->db->transaction(function () use ($id, $password, $actor) {
+            $this->db->run('UPDATE users SET password_hash = ?, must_change_password = 1, updated_at = UTC_TIMESTAMP() WHERE id = ?', [PasswordPolicy::hash($password), $id]);
+            $this->db->run('DELETE FROM sessions WHERE user_id = ?', [$id]);
+            $this->db->run('UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND used_at IS NULL', [$id]);
+            $this->audit->log((int) $actor['id'], 'user.temp_password_set', 'user', $id);
+        });
+        return $password;
+    }
+
     /** @param array<string,mixed> $actor */
     public function revokeSessions(int $id, array $actor, ?string $sessionId = null): int
     {

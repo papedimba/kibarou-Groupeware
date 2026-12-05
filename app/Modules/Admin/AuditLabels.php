@@ -25,6 +25,7 @@ final class AuditLabels
         'user.enabled' => 'Compte activé',
         'user.disabled' => 'Compte désactivé',
         'user.reset_link_sent' => 'Lien de réinitialisation envoyé',
+        'user.temp_password_set' => 'Mot de passe temporaire défini',
         'user.sessions_revoked' => 'Sessions fermées',
         'role.saved' => 'Rôle enregistré',
         'role.deleted' => 'Rôle supprimé',

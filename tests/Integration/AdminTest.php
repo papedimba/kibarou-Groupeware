@@ -249,6 +249,48 @@ final class AdminTest extends IntegrationTestCase
         $this->assertStringNotContainsString('Chantier2026xy', $this->get("/admin/users/$id")->body);
     }
 
+    public function testAdminSetsTemporaryPasswordForExistingUser(): void
+    {
+        $target = $this->createUser('oubli@kibarou.test');
+        $this->login('oubli@kibarou.test', 'Motdepasse123');
+        $targetCookies = $this->cookies;
+        $this->cookies = [];
+        $this->app->db()->insert('password_resets', ['user_id' => $target, 'token_hash' => str_repeat('a', 64), 'expires_at' => '2099-01-01 00:00:00', 'created_at' => now_utc()]);
+        $this->createUser('admin@kibarou.test', ['admin']);
+        $this->login('admin@kibarou.test', 'Motdepasse123');
+
+        $this->assertRedirect($this->post("/admin/users/$target/temp-password"), "/admin/users/$target/handover");
+        $body = $this->get("/admin/users/$target/handover")->body;
+        $this->assertStringContainsString('Nouveau mot de passe temporaire', $body);
+        $this->assertSame(1, preg_match('/id="kb-temp-pass">([^<]+)</', $body, $m));
+        $temp = html_entity_decode($m[1]);
+        $user = $this->app->db()->fetch('SELECT password_hash, must_change_password FROM users WHERE id = ?', [$target]);
+        $this->assertTrue(password_verify($temp, $user['password_hash']));
+        $this->assertFalse(password_verify('Motdepasse123', $user['password_hash']), 'l\'ancien mot de passe ne fonctionne plus');
+        $this->assertSame(1, (int) $user['must_change_password']);
+        $this->assertSame(0, (int) $this->app->db()->value('SELECT COUNT(*) FROM sessions WHERE user_id = ?', [$target]), 'sessions fermées');
+        $this->assertSame(0, (int) $this->app->db()->value('SELECT COUNT(*) FROM password_resets WHERE user_id = ? AND used_at IS NULL', [$target]), 'anciens liens annulés');
+        $this->assertSame(1, (int) $this->app->db()->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'user.temp_password_set' AND entity_id = ?", [$target]));
+        $this->assertSame(0, (int) $this->app->db()->value('SELECT COUNT(*) FROM audit_logs WHERE details LIKE ?', ['%' . $temp . '%']));
+
+        $this->cookies = $targetCookies;
+        $this->assertRedirect($this->get('/'), '/login');
+        $this->cookies = [];
+        $this->assertRedirect($this->login('oubli@kibarou.test', $temp), '/');
+        $this->assertRedirect($this->get('/'), '/profile/password'); // changement imposé
+    }
+
+    public function testTemporaryPasswordRefusedOnSuperAdminAndSelf(): void
+    {
+        $super = $this->createUser('super@kibarou.test', ['super_admin']);
+        $admin = $this->createUser('admin@kibarou.test', ['admin']);
+        $this->login('admin@kibarou.test', 'Motdepasse123');
+        $this->assertSame(403, $this->post("/admin/users/$super/temp-password")->status);
+        $this->assertRedirect($this->post("/admin/users/$admin/temp-password"), "/admin/users/$admin");
+        $this->assertSame(0, (int) $this->app->db()->value('SELECT must_change_password FROM users WHERE id = ?', [$admin]), 'pas sur son propre compte');
+        $this->assertTrue(password_verify('Motdepasse123', (string) $this->app->db()->value('SELECT password_hash FROM users WHERE id = ?', [$super])));
+    }
+
     public function testHandoverExpiresAndIsBoundToItsUser(): void
     {
         $this->createUser('admin6@kibarou.test', ['admin']);

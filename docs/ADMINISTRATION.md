@@ -35,6 +35,11 @@ L'historique (audit, et plus tard ses messages et documents) est conservé. **Ac
 ## Mot de passe oublié
 L'utilisateur clique sur « Mot de passe oublié ? » depuis la page de connexion. Un administrateur peut aussi
 envoyer un lien depuis la fiche (**Lien de réinitialisation**).
+Sans email disponible (email pas encore configuré, boîte inaccessible), le bouton **Mot de passe temporaire** de la fiche
+génère un mot de passe à remettre de vive voix ou sur papier : l'ancien ne fonctionne plus, les sessions ouvertes et les
+liens en cours sont annulés, et la personne choisit son propre mot de passe à la connexion suivante. Un administrateur
+ne peut pas le faire sur un super administrateur, ni sur son propre compte (*Mon profil › Mot de passe*). Action tracée
+dans le journal d'audit (sans le mot de passe).
 
 ## Compte bloqué
 Après 5 échecs en 15 minutes, la connexion est refusée pendant 15 minutes. Le blocage se lève seul ; une

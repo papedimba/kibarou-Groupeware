@@ -65,6 +65,7 @@ final class UsersController extends Controller
             'tempPassword' => (string) $data['password'],
             'loginUrl' => rtrim((string) $this->app->config('app.url'), '/') . '/login',
             'ttlMinutes' => intdiv(self::HANDOVER_TTL, 60),
+            'isReset' => !empty($data['reset']),
         ]);
     }
 
@@ -129,6 +130,18 @@ final class UsersController extends Controller
         $id = $this->id($request);
         $this->service()->sendResetLink($id, $this->user());
         return $this->redirect("/admin/users/$id", 'Lien de réinitialisation mis en file d\'envoi.');
+    }
+
+    public function tempPassword(Request $request): Response
+    {
+        $id = $this->id($request);
+        try {
+            $password = $this->service()->setTemporaryPassword($id, $this->user());
+        } catch (ValidationException $e) {
+            return $this->redirect("/admin/users/$id", implode(' ', $e->errors), 'danger');
+        }
+        $this->app->session()->seal('handover', ['user_id' => $id, 'password' => $password, 'reset' => true], self::HANDOVER_TTL);
+        return $this->redirect("/admin/users/$id/handover");
     }
 
     public function uploadPhoto(Request $request): Response
