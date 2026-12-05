@@ -97,10 +97,16 @@ final class Session
      */
     public function seal(string $key, array $value, int $ttlSeconds): void
     {
-        $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
+        // AES-256-GCM par openssl : l'extension sodium est souvent désactivée sur les hébergements cPanel.
+        $nonce = random_bytes(12);
+        $box = openssl_encrypt(json_encode($value, JSON_THROW_ON_ERROR), 'aes-256-gcm', $this->sealKey(), OPENSSL_RAW_DATA, $nonce, $tag);
+        if ($box === false) {
+            throw new \RuntimeException('Chiffrement de session impossible.');
+        }
         $this->set($key, [
             'nonce' => base64_encode($nonce),
-            'box' => base64_encode(sodium_crypto_secretbox(json_encode($value, JSON_THROW_ON_ERROR), $nonce, $this->sealKey())),
+            'box' => base64_encode($box),
+            'tag' => base64_encode($tag),
             'expires' => time() + $ttlSeconds,
         ]);
     }
@@ -115,7 +121,7 @@ final class Session
             }
             return null;
         }
-        $plain = sodium_crypto_secretbox_open((string) base64_decode((string) $item['box']), (string) base64_decode((string) $item['nonce']), $this->sealKey());
+        $plain = openssl_decrypt((string) base64_decode((string) $item['box']), 'aes-256-gcm', $this->sealKey(), OPENSSL_RAW_DATA, (string) base64_decode((string) $item['nonce']), (string) base64_decode((string) ($item['tag'] ?? '')));
         $value = $plain === false ? null : json_decode($plain, true);
         return is_array($value) ? $value : null;
     }
