@@ -8,6 +8,7 @@ use App\Modules\Auth\AuthService;
 use App\Modules\Auth\PasswordResetService;
 use App\Modules\Calendar\EventRepository;
 use App\Modules\Calendar\EventService;
+use App\Modules\Meetings\MeetingService;
 use App\Modules\Chat\ChannelService;
 use App\Modules\Chat\ChatAttachmentService;
 use App\Modules\Chat\ChatRepository;
@@ -145,6 +146,11 @@ final class App
     public function events(): EventService
     {
         return $this->service(EventService::class, fn () => new EventService($this->db(), new EventRepository($this->db()), $this->rbac(), $this->audit(), $this->notifier(), (string) $this->config['app']['timezone']));
+    }
+
+    public function meetings(): MeetingService
+    {
+        return $this->service(MeetingService::class, fn () => new MeetingService($this->db(), new EventRepository($this->db()), $this->events(), $this->audit(), $this->notifier()));
     }
 
     public function channels(): ChannelService
