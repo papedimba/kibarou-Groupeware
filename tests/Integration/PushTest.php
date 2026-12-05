@@ -26,7 +26,7 @@ final class PushTest extends IntegrationTestCase
     {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $ec = openssl_pkey_get_details($key)['ec'];
-        return ['endpoint' => $endpoint, 'keys' => ['p256dh' => WebPush::b64u("\x04" . $ec['x'] . $ec['y']), 'auth' => WebPush::b64u(random_bytes(16))]];
+        return ['endpoint' => $endpoint, 'keys' => ['p256dh' => WebPush::b64u("\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT)), 'auth' => WebPush::b64u(random_bytes(16))]];
     }
 
     private function u(int $id): array

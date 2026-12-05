@@ -9,6 +9,7 @@ use App\Modules\Dashboard\DashboardController;
 use App\Modules\Calendar\CalendarController;
 use App\Modules\Calendar\EventController;
 use App\Modules\Calendar\FeedController;
+use App\Modules\Meetings\MeetingController;
 use App\Modules\Chat\ChannelController;
 use App\Modules\Chat\ChatController;
 use App\Modules\Directory\DirectoryController;
@@ -85,6 +86,20 @@ return static function (Router $r): void {
             $r->post('/calendar/events/{id}/cancel', [EventController::class, 'cancel']);
             $r->post('/calendar/events/{id}/respond', [EventController::class, 'respond']);
             $r->post('/calendar/events/{id}/reminder', [EventController::class, 'reminder']);
+            $r->post('/calendar/events/{id}/meeting', [MeetingController::class, 'prepare']);
+
+            $r->get('/meetings', [MeetingController::class, 'index']);
+            $r->get('/meetings/actions', [MeetingController::class, 'actions']);
+            $r->get('/meetings/decisions', [MeetingController::class, 'decisions']);
+            $r->post('/meetings/actions/{id}', [MeetingController::class, 'actionDone']);
+            $r->get('/meetings/{id}', [MeetingController::class, 'show']);
+            $r->get('/meetings/{id}/agenda', [MeetingController::class, 'agendaForm']);
+            $r->post('/meetings/{id}/agenda', [MeetingController::class, 'saveAgenda']);
+            $r->post('/meetings/{id}/secretary', [MeetingController::class, 'secretary']);
+            $r->post('/meetings/{id}/convene', [MeetingController::class, 'convene']);
+            $r->get('/meetings/{id}/minutes', [MeetingController::class, 'minutesForm']);
+            $r->post('/meetings/{id}/minutes', [MeetingController::class, 'saveMinutes']);
+            $r->post('/meetings/{id}/reopen', [MeetingController::class, 'reopen']);
         });
 
         $r->group(['perm:chat.use'], static function (Router $r) {

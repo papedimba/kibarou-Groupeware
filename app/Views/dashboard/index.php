@@ -31,6 +31,16 @@ $value = static fn (?string $v): string => $v !== null && $v !== '' ? e($v) : '<
 
 <div class="row g-4">
     <div class="col-lg-7">
+        <?php if ($myActions !== []): ?>
+            <section class="card mb-4" aria-labelledby="actions-title">
+                <h2 class="card-header h6 m-0 d-flex justify-content-between align-items-center" id="actions-title">Mes actions <a class="small fw-normal" href="<?= e(url('/meetings/actions')) ?>">Tout voir</a></h2>
+                <ul class="kb-actions kb-actions-compact px-3">
+                    <?php foreach ($myActions as $a): ?>
+                        <?= $this->partial('meetings/_action_row', ['a' => $a, 'calendar' => $calendar, 'back' => 'home']) ?>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
         <?php if ($alerts !== null): ?>
             <section class="card mb-4" aria-labelledby="admin-title">
                 <div class="card-header" id="admin-title">Administration</div>

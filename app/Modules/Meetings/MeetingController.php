@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Meetings;
+
+use App\Core\Controller;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\ValidationException;
+
+/** Pages des réunions : listes, réunion, ordre du jour, compte rendu, actions, registre des décisions. */
+final class MeetingController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $tab = $request->str('tab') === 'past' ? 'past' : 'upcoming';
+        return $this->view('meetings/index', ['currentPath' => '/meetings', 'tab' => $tab, 'calendar' => $this->app->events(),
+            'meetings' => $this->app->meetings()->list((int) $this->user()['id'], $tab === 'upcoming')]);
+    }
+
+    public function actions(Request $request): Response
+    {
+        return $this->view('meetings/actions', ['currentPath' => '/meetings', 'tab' => 'actions', 'calendar' => $this->app->events(),
+            'actions' => $this->app->meetings()->myActions((int) $this->user()['id'])]);
+    }
+
+    public function decisions(Request $request): Response
+    {
+        $q = mb_substr($request->str('q'), 0, 100);
+        return $this->view('meetings/decisions', ['currentPath' => '/meetings', 'tab' => 'decisions', 'q' => $q, 'calendar' => $this->app->events(),
+            'decisions' => $this->app->meetings()->decisions((int) $this->user()['id'], $q)]);
+    }
+
+    public function prepare(Request $request): Response
+    {
+        $this->app->meetings()->prepare($this->user(), $this->id($request));
+        return $this->redirect('/meetings/' . $this->id($request) . '/agenda', 'Réunion créée : préparez l\'ordre du jour.');
+    }
+
+    public function show(Request $request): Response
+    {
+        return $this->view('meetings/show', ['currentPath' => '/meetings', 'calendar' => $this->app->events()] + $this->app->meetings()->show($this->user(), $this->id($request)));
+    }
+
+    public function agendaForm(Request $request): Response
+    {
+        return $this->view('meetings/agenda', ['currentPath' => '/meetings'] + $this->app->meetings()->show($this->user(), $this->id($request)));
+    }
+
+    public function saveAgenda(Request $request): Response
+    {
+        $id = $this->id($request);
+        $input = $request->post;
+        $items = array_values(array_filter((array) ($input['items'] ?? []), 'is_array'));
+        // Ordre choisi par le champ « N° » ; à égalité, l'ordre du formulaire.
+        $keys = array_keys($items);
+        usort($keys, static fn ($a, $b) => [(int) ($items[$a]['order'] ?? 0) ?: 999, $a] <=> [(int) ($items[$b]['order'] ?? 0) ?: 999, $b]);
+        $input['items'] = array_map(static fn ($k) => $items[$k], $keys);
+        try {
+            $this->app->meetings()->saveAgenda($this->user(), $id, $input);
+        } catch (ValidationException $e) {
+            return $this->back("/meetings/$id/agenda", $e->errors, $request->post);
+        }
+        return $request->str('more') !== ''
+            ? $this->redirect("/meetings/$id/agenda", 'Ordre du jour enregistré : des lignes vides ont été ajoutées.')
+            : $this->redirect("/meetings/$id", 'Ordre du jour enregistré.');
+    }
+
+    public function secretary(Request $request): Response
+    {
+        $id = $this->id($request);
+        try {
+            $this->app->meetings()->setSecretary($this->user(), $id, $request->int('secretary') ?: null);
+        } catch (ValidationException $e) {
+            return $this->back("/meetings/$id", $e->errors);
+        }
+        return $this->redirect("/meetings/$id", 'Secrétaire de séance enregistré.');
+    }
+
+    public function convene(Request $request): Response
+    {
+        $id = $this->id($request);
+        try {
+            $this->app->meetings()->convene($this->user(), $id);
+        } catch (ValidationException $e) {
+            return $this->back("/meetings/$id", $e->errors);
+        }
+        return $this->redirect("/meetings/$id", 'Convocation envoyée aux participants.');
+    }
+
+    public function minutesForm(Request $request): Response
+    {
+        return $this->view('meetings/minutes', ['currentPath' => '/meetings'] + $this->app->meetings()->show($this->user(), $this->id($request)));
+    }
+
+    public function saveMinutes(Request $request): Response
+    {
+        $id = $this->id($request);
+        $svc = $this->app->meetings();
+        try {
+            $svc->saveMinutes($this->user(), $id, $request->post);
+            if ($request->str('publish') !== '') {
+                $svc->publish($this->user(), $id, (int) $request->post['version'] + 1);
+                return $this->redirect("/meetings/$id", 'Compte rendu diffusé aux participants.');
+            }
+        } catch (ValidationException $e) {
+            return $this->back("/meetings/$id/minutes", $e->errors, $request->post);
+        }
+        return $this->redirect("/meetings/$id/minutes", 'Brouillon enregistré.');
+    }
+
+    public function reopen(Request $request): Response
+    {
+        $this->app->meetings()->reopen($this->user(), $this->id($request));
+        return $this->redirect('/meetings/' . $this->id($request) . '/minutes', 'Compte rendu rouvert : il repasse en brouillon.');
+    }
+
+    public function actionDone(Request $request): Response
+    {
+        $done = $request->str('done') === '1';
+        $eventId = $this->app->meetings()->setActionDone($this->user(), $this->id($request), $done);
+        $back = $request->str('back') === 'meeting' ? "/meetings/$eventId" : ($request->str('back') === 'home' ? '/' : '/meetings/actions');
+        return $this->redirect($back, $done ? 'Action marquée comme faite.' : 'Action rouverte.');
+    }
+}

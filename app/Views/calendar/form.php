@@ -2,7 +2,7 @@
 /** @var array<string,mixed>|null $event @var array<string,mixed> $values @var list<array<string,mixed>> $people @var list<array<string,mixed>> $departments @var array<string,string> $errors @var array<string,mixed> $old */
 $editing = $event !== null;
 $v = $old !== [] ? $old + $values : $values;
-$title = $editing ? 'Modifier l\'évènement' : 'Nouvel évènement';
+$title = $editing ? 'Modifier l\'évènement' : (($v['meeting'] ?? '') === '1' ? 'Nouvelle réunion' : 'Nouvel évènement');
 $this->layout('layouts/app', ['title' => $title, 'breadcrumbs' => [['Calendrier', '/calendar'], [$title, null]]]);
 $selected = array_map('intval', (array) ($v['participants'] ?? []));
 $reminders = ['' => 'Aucun rappel', '15' => '15 minutes avant', '60' => '1 heure avant', '1440' => 'La veille'];
@@ -11,6 +11,7 @@ $reminders = ['' => 'Aucun rappel', '15' => '15 minutes avant', '60' => '1 heure
 <form method="post" action="<?= e(url($editing ? '/calendar/events/' . (int) $event['id'] : '/calendar/events')) ?>" class="card kb-narrow">
     <div class="card-body">
         <?= csrf_field() ?>
+        <?php if (!$editing && ($v['meeting'] ?? '') === '1'): ?><input type="hidden" name="meeting" value="1"><?php endif; ?>
         <div class="mb-3">
             <label class="form-label" for="title">Titre</label>
             <input class="form-control<?= invalid($errors, 'title') ?>" id="title" name="title" maxlength="150" required value="<?= e($v['title'] ?? '') ?>">

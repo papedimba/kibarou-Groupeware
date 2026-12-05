@@ -31,21 +31,25 @@
         if (event.key === 'Escape') { closeSidebar(); }
     });
 
-    // Confirmation des actions sensibles dans une fenêtre de l'application : <form data-confirm="Message">.
-    // Sans JavaScript, le formulaire s'envoie normalement.
+    // Confirmation des actions sensibles dans une fenêtre de l'application : <form data-confirm="Message">,
+    // ou seulement pour un bouton : <button data-confirm-submit="Message">. Sans JavaScript, le formulaire s'envoie normalement.
     var confirmEl = document.getElementById('kb-confirm');
-    var pendingForm = null;
-    document.querySelectorAll('form[data-confirm]').forEach(function (form) {
+    var pendingForm = null, pendingSubmitter = null;
+    document.querySelectorAll('form').forEach(function (form) {
         form.addEventListener('submit', function (event) {
+            var btn = event.submitter && event.submitter.hasAttribute('data-confirm-submit') ? event.submitter : null;
+            var text = btn ? btn.getAttribute('data-confirm-submit') : form.getAttribute('data-confirm');
+            if (text === null) { return; }
             // La confirmation ne vaut que pour un envoi (sinon un retour arrière la réutiliserait).
             if (form.dataset.confirmed === '1') { delete form.dataset.confirmed; return; }
             if (!confirmEl || !window.bootstrap) { return; }
             event.preventDefault();
             event.stopImmediatePropagation();
             pendingForm = form;
-            confirmEl.querySelector('[data-kb-confirm-text]').textContent = form.getAttribute('data-confirm');
+            pendingSubmitter = event.submitter || null;
+            confirmEl.querySelector('[data-kb-confirm-text]').textContent = text;
             var ok = confirmEl.querySelector('[data-kb-confirm-ok]');
-            ok.textContent = form.getAttribute('data-confirm-action') || 'Confirmer';
+            ok.textContent = (btn ? btn.textContent.trim() : form.getAttribute('data-confirm-action')) || 'Confirmer';
             ok.className = 'btn ' + (form.hasAttribute('data-confirm-danger') ? 'btn-danger' : 'btn-primary');
             window.bootstrap.Modal.getOrCreateInstance(confirmEl).show();
         });
@@ -55,9 +59,9 @@
             if (!pendingForm) { return; }
             pendingForm.dataset.confirmed = '1';
             window.bootstrap.Modal.getOrCreateInstance(confirmEl).hide();
-            pendingForm.requestSubmit();
+            pendingForm.requestSubmit(pendingSubmitter); // garde le bouton choisi (ex. « diffuser »)
         });
-        confirmEl.addEventListener('hidden.bs.modal', function () { pendingForm = null; });
+        confirmEl.addEventListener('hidden.bs.modal', function () { pendingForm = null; pendingSubmitter = null; });
     }
 
     // Compteur de messages non lus du menu « Messagerie » (aussi appelé par chat.js).
@@ -76,7 +80,16 @@
             if (event.defaultPrevented) { return; }
             if (form.dataset.sending === '1') { event.preventDefault(); return; }
             form.dataset.sending = '1';
-            // shortcut: un bouton submit avec name/value perdrait sa valeur ; aucun n'en a aujourd'hui.
+            // Un bouton désactivé n'est plus envoyé : sa valeur (ex. « diffuser ») passe par un champ caché.
+            var by = event.submitter;
+            if (by && by.name) {
+                var keep = document.createElement('input');
+                keep.type = 'hidden';
+                keep.name = by.name;
+                keep.value = by.value;
+                keep.setAttribute('data-kb-submitter', '');
+                form.appendChild(keep);
+            }
             form.querySelectorAll('[type=submit]').forEach(function (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); });
         });
     });
@@ -85,6 +98,7 @@
         if (!event.persisted) { return; }
         document.querySelectorAll('form[data-sending]').forEach(function (form) {
             delete form.dataset.sending;
+            form.querySelectorAll('[data-kb-submitter]').forEach(function (el) { el.remove(); }); // sinon « diffuser » resterait collé
             form.querySelectorAll('[type=submit]').forEach(function (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); });
         });
     });

@@ -1,5 +1,5 @@
 <?php
-/** @var array<string,mixed> $event @var list<array<string,mixed>> $participants @var string $when @var bool $mine @var string|null $endLabel */
+/** @var array<string,mixed> $event @var list<array<string,mixed>> $participants @var string $when @var bool $mine @var string|null $endLabel @var bool $hasMeeting */
 $this->layout('layouts/app', ['title' => $event['title'], 'breadcrumbs' => [['Calendrier', '/calendar'], [$event['title'], null]]]);
 $labels = ['yes' => 'J\'y serai', 'maybe' => 'Peut-être', 'no' => 'Je n\'y serai pas', 'pending' => 'Pas encore répondu'];
 $reminders = ['' => 'Aucun rappel', '15' => '15 minutes avant', '60' => '1 heure avant', '1440' => 'La veille'];
@@ -12,6 +12,11 @@ $cancelled = $event['status'] === 'cancelled';
         <p class="text-secondary m-0"><?= e($when) ?><?= $endLabel ? ' – ' . e($endLabel) : '' ?><?= $event['location'] ? ' · ' . e($event['location']) : '' ?><?= (int) $event['is_private'] === 1 ? ' · Privé' : '' ?></p>
     </div>
     <div class="d-flex flex-wrap gap-2">
+        <?php if ($hasMeeting): ?>
+            <a class="btn btn-primary" href="<?= e(url("/meetings/$id")) ?>"><i data-lucide="clipboard-list" aria-hidden="true"></i> Réunion</a>
+        <?php elseif ($mine && !$cancelled): ?>
+            <form method="post" action="<?= e(url("/calendar/events/$id/meeting")) ?>"><?= csrf_field() ?><button class="btn btn-outline-primary" type="submit"><i data-lucide="clipboard-list" aria-hidden="true"></i> Préparer la réunion</button></form>
+        <?php endif; ?>
         <a class="btn btn-light" href="<?= e(url("/calendar/events/$id.ics")) ?>"><i data-lucide="download" aria-hidden="true"></i> Ajouter à mon agenda (.ics)</a>
     <?php if ($mine && !$cancelled): ?>
             <a class="btn btn-outline-primary" href="<?= e(url("/calendar/events/$id/edit")) ?>">Modifier</a>

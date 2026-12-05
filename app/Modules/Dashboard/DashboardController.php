@@ -34,6 +34,8 @@ final class DashboardController extends Controller
             'currentPath' => '/',
             'me' => $me,
             'alerts' => $alerts,
+            'myActions' => can('calendar.use') ? $this->app->meetings()->myActions((int) $user['id'], 5) : [],
+            'calendar' => $this->app->events(),
             'contacts' => (new UserRepository($db))->adminContacts(),
             'team' => can('directory.view') ? $this->app->presence()->team($user) : [],
             'myStatus' => can('directory.view') ? ($this->app->presence()->current([(int) $user['id']])[(int) $user['id']] ?? null) : null,

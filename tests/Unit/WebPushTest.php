@@ -59,7 +59,7 @@ final class WebPushTest extends TestCase
         $keys = WebPush::generateKeys();
         $push = new WebPush($keys['public'], $keys['private'], 'mailto:test@kibarou.test');
         $ec = openssl_pkey_get_details(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']))['ec'];
-        $good = ['p256dh' => WebPush::b64u("\x04" . $ec['x'] . $ec['y']), 'auth' => WebPush::b64u(random_bytes(16)), 'payload' => '{}', 'ttl' => 60, 'urgency' => 'normal'];
+        $good = ['p256dh' => WebPush::b64u("\x04" . str_pad($ec['x'], 32, "\0", STR_PAD_LEFT) . str_pad($ec['y'], 32, "\0", STR_PAD_LEFT)), 'auth' => WebPush::b64u(random_bytes(16)), 'payload' => '{}', 'ttl' => 60, 'urgency' => 'normal'];
         $this->assertSame([0, 0], $push->send([
             ['endpoint' => "https://fcm.googleapis.com/x\0y", ...$good],
             ['endpoint' => 'https://fcm.googleapis.com/x', ...$good, 'p256dh' => 'invalide'],

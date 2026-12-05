@@ -17,7 +17,7 @@ final class EventController extends Controller
     public function newForm(Request $request): Response
     {
         $start = $request->str('date') !== '' ? $request->str('date') . 'T09:00' : (new \DateTimeImmutable('tomorrow 09:00', $this->app->events()->timezone()))->format('Y-m-d\TH:i');
-        return $this->form(null, ['start' => $start, 'end' => substr($start, 0, 11) . '10:00', 'reminder' => '15']);
+        return $this->form(null, ['start' => $start, 'end' => substr($start, 0, 11) . '10:00', 'reminder' => '15', 'meeting' => $request->str('meeting') === '1' ? '1' : '']);
     }
 
     public function create(Request $request): Response
@@ -26,6 +26,10 @@ final class EventController extends Controller
             $id = $this->app->events()->create($this->user(), $request->post);
         } catch (ValidationException $e) {
             return $this->back('/calendar/events/new', $e->errors, $request->post);
+        }
+        if ($request->str('meeting') === '1') { // « Nouvelle réunion » : on enchaîne sur l'ordre du jour
+            $this->app->meetings()->prepare($this->user(), $id);
+            return $this->redirect('/meetings/' . $id . '/agenda', 'Réunion enregistrée : préparez l\'ordre du jour.');
         }
         return $this->redirect('/calendar/events/' . $id, 'Évènement enregistré.');
     }
@@ -37,6 +41,7 @@ final class EventController extends Controller
         $event = $repo->visibleEvent((int) $this->user()['id'], $id) ?? throw new HttpException(404);
         return $this->view('calendar/event', [
             'currentPath' => '/calendar', 'event' => $event, 'participants' => $repo->participants($id),
+            'hasMeeting' => $this->app->meetings()->exists($id),
             'when' => $this->app->events()->when($event), 'mine' => (int) $event['organizer_id'] === (int) $this->user()['id'],
             'endLabel' => (int) $event['all_day'] === 1 ? null : $this->app->events()->toLocal((string) $event['end_at'])->format('H:i'),
         ]);
