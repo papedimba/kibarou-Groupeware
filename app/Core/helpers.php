@@ -24,7 +24,10 @@ function url(string $path = '/'): string
 
 function asset(string $path): string
 {
-    return url('assets/' . ltrim($path, '/'));
+    $path = ltrim($path, '/');
+    // Version = date du fichier : après une mise à jour, les navigateurs (cache de 7 jours) rechargent le nouveau fichier.
+    $mtime = @filemtime(dirname(__DIR__, 2) . '/public/assets/' . $path);
+    return url('assets/' . $path) . ($mtime ? '?v=' . $mtime : '');
 }
 
 /** Vérifie une permission pour l'utilisateur courant (affichage uniquement ; le serveur revérifie). */
