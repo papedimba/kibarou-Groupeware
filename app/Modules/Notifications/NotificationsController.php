@@ -81,6 +81,28 @@ final class NotificationsController extends Controller
         return Response::json(['ok' => true]);
     }
 
+    /** Diagnostic : envoie une alerte de test à mes appareils et affiche la réponse de chaque service push. */
+    public function pushTest(Request $request): Response
+    {
+        $results = $this->app->push()->sendTest((int) $this->user()['id']);
+        if ($results === []) {
+            return $this->redirect('/profile/notifications', 'Aucun appareil n\'est enregistré : activez d\'abord les alertes sur cet appareil.', 'danger');
+        }
+        $lines = [];
+        $allOk = true;
+        foreach ($results as $r) {
+            $ok = $r['status'] >= 200 && $r['status'] < 300;
+            $allOk = $allOk && $ok;
+            $lines[] = $r['device'] . ' : ' . match (true) {
+                $ok => 'acceptée par le service push, elle doit s\'afficher dans quelques secondes (sinon, autorisez les notifications de Chrome dans les réglages du téléphone)',
+                $r['status'] === 0 => 'le serveur n\'a pas pu joindre le service push' . ($r['error'] !== '' ? ' (' . $r['error'] . ')' : '') . ' ; l\'hébergeur bloque peut-être les connexions sortantes',
+                $r['status'] === 404 || $r['status'] === 410 => 'abonnement expiré, appareil retiré : réactivez les alertes sur cet appareil',
+                default => 'refusée par le service push (code ' . $r['status'] . ($r['error'] !== '' ? ' : ' . $r['error'] : '') . ')',
+            };
+        }
+        return $this->redirect('/profile/notifications', 'Alerte de test — ' . implode(' ; ', $lines) . '.', $allOk ? 'success' : 'danger');
+    }
+
     public function removeDevice(Request $request): Response
     {
         $this->app->push()->remove((int) $this->user()['id'], $this->id($request));

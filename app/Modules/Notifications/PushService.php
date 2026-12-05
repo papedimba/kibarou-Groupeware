@@ -168,19 +168,48 @@ final class PushService
         if ($messages === []) {
             return 0;
         }
+        return count(array_filter($this->deliver($messages, $targets), static fn (int $s) => $s >= 200 && $s < 300));
+    }
+
+    /**
+     * Alerte de test vers tous les appareils de la personne, envoyée tout de suite (diagnostic).
+     * @return list<array{device:string,status:int,error:string}>
+     */
+    public function sendTest(int $userId): array
+    {
+        $subs = $this->db->fetchAll('SELECT id, endpoint, p256dh, auth, device_label FROM push_subscriptions WHERE user_id = ? ORDER BY id', [$userId]);
+        $payload = (string) json_encode(['title' => 'Kibarou Groupware', 'body' => 'Alerte de test : les notifications fonctionnent sur cet appareil.', 'url' => '/profile/notifications', 'tag' => 'kb-test'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $messages = array_map(static fn ($s) => ['endpoint' => (string) $s['endpoint'], 'p256dh' => (string) $s['p256dh'], 'auth' => (string) $s['auth'], 'payload' => $payload, 'ttl' => 600, 'urgency' => 'high'], $subs);
+        $statuses = $messages === [] ? [] : $this->deliver($messages, array_map('intval', array_column($subs, 'id')));
+        $out = [];
+        foreach ($subs as $i => $s) {
+            $out[] = ['device' => (string) $s['device_label'], 'status' => $statuses[$i] ?? 0, 'error' => $this->webPush?->errors[$i] ?? ''];
+        }
+        return $out;
+    }
+
+    /**
+     * Envoie et tient la liste des appareils à jour (réussite datée, abonnement expiré supprimé, refus journalisé).
+     * @param list<array<string,mixed>> $messages @param list<int> $targets id d'abonnement de chaque message
+     * @return list<int>
+     */
+    private function deliver(array $messages, array $targets): array
+    {
         $statuses = $this->sender !== null ? ($this->sender)($messages) : $this->webPush()->send($messages);
-        $ok = 0;
         foreach ($statuses as $i => $status) {
             if ($status >= 200 && $status < 300) {
-                $ok++;
                 $this->db->run('UPDATE push_subscriptions SET last_success_at = UTC_TIMESTAMP() WHERE id = ?', [$targets[$i]]);
             } elseif ($status === 404 || $status === 410) {
                 $this->db->run('DELETE FROM push_subscriptions WHERE id = ?', [$targets[$i]]); // abonnement expiré ou retiré
             } else {
-                $this->logger->error('Envoi push refusé', ['status' => $status, 'host' => parse_url($messages[$i]['endpoint'], PHP_URL_HOST)]);
+                $this->logger->error('Envoi push refusé', [
+                    'status' => $status,
+                    'host' => parse_url($messages[$i]['endpoint'], PHP_URL_HOST),
+                    'error' => $this->webPush?->errors[$i] ?? '',
+                ]);
             }
         }
-        return $ok;
+        return $statuses;
     }
 
     /** Clés VAPID créées au premier besoin et conservées dans `settings`. */

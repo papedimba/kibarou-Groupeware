@@ -50,6 +50,10 @@ $modes = ['immediate' => 'Email immédiat', 'digest' => 'Récapitulatif quotidie
             </div>
             <?php if ($devices !== []): ?>
                 <h3 class="h6 px-3 pt-3 border-top mb-2">Appareils qui reçoivent vos alertes</h3>
+                <form class="px-3 mb-2" method="post" action="<?= e(url('/profile/notifications/test')) ?>">
+                    <?= csrf_field() ?>
+                    <button class="btn btn-outline-primary" type="submit"><i data-lucide="send" aria-hidden="true"></i> Envoyer une alerte de test</button>
+                </form>
                 <ul class="list-unstyled m-0 px-3 pb-3 kb-devices">
                     <?php foreach ($devices as $d): ?>
                         <li class="kb-device">

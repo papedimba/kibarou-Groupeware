@@ -90,6 +90,18 @@ final class PushTest extends IntegrationTestCase
         $this->assertSame(1, (int) $this->app->db()->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'push.device_added'"));
     }
 
+    public function testTestAlertReportsEachDevice(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $this->service()->subscribe($a, $this->subscription(), 'Mozilla/5.0 (Linux; Android 14) Chrome/130.0');
+        $this->assertSame([['device' => 'Android · Chrome', 'status' => 201, 'error' => '']], $this->service()->sendTest($a));
+        $this->assertStringContainsString('Alerte de test', $this->sent[0]['payload']);
+        $this->assertNotNull($this->app->db()->value('SELECT last_success_at FROM push_subscriptions'));
+        $this->reply = 410;
+        $this->assertSame(410, $this->service()->sendTest($a)[0]['status']);
+        $this->assertSame([], $this->service()->sendTest($a), 'appareil expiré retiré');
+    }
+
     public function testNoPushWhenAlertDisabledOrNoDevice(): void
     {
         $a = $this->createUser('a@kibarou.test');

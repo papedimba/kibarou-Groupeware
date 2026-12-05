@@ -17,6 +17,9 @@ final class WebPush
     /** En-tête DER SubjectPublicKeyInfo d'une clé publique P-256 non compressée (65 octets à la suite). */
     private const P256_SPKI_PREFIX = '3059301306072a8648ce3d020106082a8648ce3d030107034200';
 
+    /** @var array<int,string> erreur réseau ou réponse du service push, par message, du dernier envoi (diagnostic) */
+    public array $errors = [];
+
     public function __construct(
         private readonly string $publicKey,  // clé publique VAPID, 65 octets bruts en base64url
         private readonly string $privatePem, // clé privée VAPID au format PEM
@@ -92,6 +95,7 @@ final class WebPush
         $multi = curl_multi_init();
         $handles = [];
         $statuses = array_fill(0, count($messages), 0);
+        $this->errors = [];
         foreach ($messages as $i => $m) {
             try {
                 $body = self::encrypt($m['payload'], $m['p256dh'], $m['auth']);
@@ -113,7 +117,8 @@ final class WebPush
                         'Urgency: ' . $m['urgency'],
                     ],
                 ]);
-            } catch (\Throwable) {
+            } catch (\Throwable $e) {
+                $this->errors[$i] = $e->getMessage();
                 continue; // un abonnement défectueux ne bloque pas les autres
             }
             curl_multi_add_handle($multi, $h);
@@ -127,6 +132,7 @@ final class WebPush
         } while ($running > 0 && $status === CURLM_OK);
         foreach ($handles as $i => $h) {
             $statuses[$i] = (int) curl_getinfo($h, CURLINFO_RESPONSE_CODE);
+            $this->errors[$i] = curl_error($h) ?: ($statuses[$i] >= 300 ? mb_substr(trim((string) curl_multi_getcontent($h)), 0, 200) : '');
             curl_multi_remove_handle($multi, $h);
             curl_close($h);
         }
