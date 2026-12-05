@@ -98,6 +98,21 @@ final class Notifier
         }
     }
 
+    /**
+     * Notification encore non lue pour le même objet : titre et date mis à jour, nouvelle alerte sur les appareils
+     * si la personne les a activées pour ce type. Pas de nouvel email (la ligne garde son état d'envoi).
+     */
+    public function renotify(int $notificationId, int $userId, string $type, string $title): void
+    {
+        $pref = $this->preferences($userId)[$type] ?? NotificationTypes::get($type);
+        $push = $pref['browser'] && $this->db->value('SELECT 1 FROM push_subscriptions WHERE user_id = ? LIMIT 1', [$userId]) !== null;
+        $this->db->run(
+            "UPDATE notifications SET title = ?, created_at = UTC_TIMESTAMP(), push_status = IF(?, 'pending', push_status) WHERE id = ? AND user_id = ?",
+            [mb_substr($title, 0, 190), $push ? 1 : 0, $notificationId, $userId],
+        );
+        $this->pushQueued = $this->pushQueued || $push;
+    }
+
     /** Vrai si cette requête a mis au moins une notification push en file (envoi après la réponse). */
     public function pushQueued(): bool
     {

@@ -279,7 +279,8 @@ final class ChatService
     }
 
     /**
-     * Une notification par conversation tant qu'elle n'est pas lue ; aucune si la conversation vient d'être lue.
+     * Une ligne de notification par conversation tant qu'elle n'est pas lue (cloche, email), mais une alerte
+     * sur les appareils à chaque message, comme WhatsApp. Rien pour qui lit la conversation en ce moment.
      * Jamais d'extrait du message (écran verrouillé, boîte mail partagée).
      * @param array<string,mixed> $actor @param array<string,mixed> $membership
      */
@@ -289,15 +290,21 @@ final class ChatService
         $url = '/chat/' . $cid;
         $title = 'Nouveau message de ' . $actor['first_name'] . ' ' . $actor['last_name']
             . ($membership['type'] !== 'direct' ? ' dans ' . $membership['name'] : '');
+        // 30 s : la page ouverte marque la conversation lue à chaque interrogation (au plus toutes les 30 s).
         $recipients = $this->db->fetchAll(
-            "SELECT cm.user_id FROM conversation_members cm
+            "SELECT cm.user_id,
+                    (SELECT MAX(n.id) FROM notifications n WHERE n.user_id = cm.user_id AND n.type = 'chat.message' AND n.url = ? AND n.read_at IS NULL) AS open_id
+             FROM conversation_members cm
              WHERE cm.conversation_id = ? AND cm.user_id <> ? AND cm.left_at IS NULL AND cm.notify = 1
-               AND (cm.last_read_at IS NULL OR cm.last_read_at < UTC_TIMESTAMP() - INTERVAL 2 MINUTE)
-               AND NOT EXISTS (SELECT 1 FROM notifications n WHERE n.user_id = cm.user_id AND n.type = 'chat.message' AND n.url = ? AND n.read_at IS NULL)",
-            [$cid, $actor['id'], $url],
+               AND (cm.last_read_at IS NULL OR cm.last_read_at < UTC_TIMESTAMP() - INTERVAL 30 SECOND)",
+            [$url, $cid, $actor['id']],
         );
         foreach ($recipients as $r) {
-            $this->notifier->notify((int) $r['user_id'], 'chat.message', $title, $url, null, (int) $actor['id']);
+            if ($r['open_id'] !== null) {
+                $this->notifier->renotify((int) $r['open_id'], (int) $r['user_id'], 'chat.message', $title);
+            } else {
+                $this->notifier->notify((int) $r['user_id'], 'chat.message', $title, $url, null, (int) $actor['id']);
+            }
         }
     }
 

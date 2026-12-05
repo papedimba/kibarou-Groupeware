@@ -102,6 +102,45 @@ final class PushTest extends IntegrationTestCase
         $this->assertSame([], $this->service()->sendTest($a), 'appareil expiré retiré');
     }
 
+    /** Comme WhatsApp : une alerte à chaque message, mais une seule ligne dans la cloche par conversation. */
+    public function testEveryMessageIsPushedButBellKeepsOneEntry(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $b = $this->createUser('b@kibarou.test', ['collaborateur'], 'Motdepasse123', ['first_name' => 'Awa', 'last_name' => 'Koné']);
+        $c = $this->createUser('c@kibarou.test', ['collaborateur'], 'Motdepasse123', ['first_name' => 'Moussa', 'last_name' => 'Traoré']);
+        $this->service()->subscribe($a, $this->subscription(), '');
+        $cid = $this->app->chat()->createGroup($this->u($b), 'Chantier Pont', [$a, $c]);
+        foreach ([[$b, 'un'], [$c, 'deux'], [$b, 'trois']] as [$from, $text]) {
+            $this->app->chat()->send($this->u($from), $cid, $text);
+            $this->service()->flush();
+        }
+        $this->assertCount(3, $this->sent, 'une alerte par message');
+        $tags = array_map(static fn ($m) => json_decode($m['payload'], true)['tag'], $this->sent);
+        $this->assertCount(1, array_unique($tags), 'même étiquette : le téléphone garde une seule entrée par conversation');
+        $this->assertSame('Nouveau message de Moussa Traoré dans Chantier Pont', json_decode($this->sent[1]['payload'], true)['body']);
+        $this->assertSame(1, (int) $this->app->db()->value("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND type = 'chat.message'", [$a]));
+        $this->assertSame('Nouveau message de Awa Koné dans Chantier Pont', $this->app->db()->value("SELECT title FROM notifications WHERE user_id = ?", [$a]));
+        foreach ($this->sent as $m) {
+            $this->assertStringNotContainsString('trois', $m['payload']);
+        }
+    }
+
+    public function testNoAlertWhileReadingButAlertSoonAfter(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $b = $this->createUser('b@kibarou.test');
+        $this->service()->subscribe($a, $this->subscription(), '');
+        $cid = $this->app->chat()->directWith($this->u($b), $a);
+        $this->app->db()->run('UPDATE conversation_members SET last_read_at = UTC_TIMESTAMP() WHERE user_id = ?', [$a]);
+        $this->app->chat()->send($this->u($b), $cid, 'pendant la lecture');
+        $this->service()->flush();
+        $this->assertSame([], $this->sent, 'conversation ouverte à l\'instant : pas d\'alerte');
+        $this->app->db()->run('UPDATE conversation_members SET last_read_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE user_id = ?', [$a]);
+        $this->app->chat()->send($this->u($b), $cid, 'une minute après');
+        $this->service()->flush();
+        $this->assertCount(1, $this->sent);
+    }
+
     public function testNoPushWhenAlertDisabledOrNoDevice(): void
     {
         $a = $this->createUser('a@kibarou.test');

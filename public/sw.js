@@ -11,12 +11,21 @@ self.addEventListener('push', function (event) {
     var data = {};
     try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
     var path = typeof data.url === 'string' && data.url.charAt(0) === '/' ? data.url.slice(1) : 'notifications';
-    event.waitUntil(self.registration.showNotification(data.title || 'Kibarou Groupware', {
-        body: data.body || 'Nouvelle notification',
-        tag: data.tag || undefined,
-        icon: self.registration.scope + 'assets/img/icon-192.png',
-        badge: self.registration.scope + 'assets/img/badge-72.png',
-        data: { url: new URL(path, self.registration.scope).href }
+    var target = new URL(path, self.registration.scope).href;
+    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+        // Conversation déjà ouverte et visible à l'écran : pas d'alerte, comme WhatsApp.
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].visibilityState === 'visible' && list[i].url.split('#')[0].split('?')[0] === target) { return null; }
+        }
+        // renotify : même conversation = même entrée sur le téléphone, mais chaque message sonne.
+        return self.registration.showNotification(data.title || 'Kibarou Groupware', {
+            body: data.body || 'Nouvelle notification',
+            tag: data.tag || undefined,
+            renotify: !!data.tag,
+            icon: self.registration.scope + 'assets/img/icon-192.png',
+            badge: self.registration.scope + 'assets/img/badge-72.png',
+            data: { url: target }
+        });
     }));
 });
 
