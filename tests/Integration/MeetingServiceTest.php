@@ -266,6 +266,8 @@ final class MeetingServiceTest extends IntegrationTestCase
         $id = $this->meeting();
         $this->minutes($id, $this->org, ['actions' => [['item_id' => '', 'title' => 'X', 'assignee' => (string) $this->bob, 'due' => '']]]);
         $this->app->events()->cancel($this->u($this->org), $id);
+        $this->assertStatus(409, fn () => $this->app->meetings()->reopen($this->u($this->org), $id));
+        $this->assertStatus(409, fn () => $this->app->meetings()->setSecretary($this->u($this->org), $id, $this->bob));
         $this->assertStatus(409, fn () => $this->agenda($id, $this->org, ['A']));
         $this->assertStatus(409, fn () => $this->app->meetings()->convene($this->u($this->org), $id));
         $this->assertStatus(409, fn () => $this->app->meetings()->publish($this->u($this->org), $id, $this->version($id)));
@@ -291,6 +293,11 @@ final class MeetingServiceTest extends IntegrationTestCase
         $done = (int) $this->app->db()->value("SELECT id FROM meeting_actions WHERE title = 'Faite'");
         $this->app->meetings()->setActionDone($this->u($this->bob), $done, true);
         $this->app->meetings()->prepare($this->u($this->org), $ids[1]);
+        $this->assertSame([], $this->app->meetings()->show($this->u($this->bob), $ids[1])['previousActions'], 'brouillon de la séance précédente invisible');
+        $this->app->meetings()->publish($this->u($this->org), $ids[0], 2);
+        // Une personne invitée à la seule 2e séance ne voit pas les actions de la 1re.
+        $this->app->db()->insert('event_participants', ['event_id' => $ids[1], 'user_id' => $this->out, 'response' => 'pending']);
+        $this->assertSame([], $this->app->meetings()->show($this->u($this->out), $ids[1])['previousActions']);
         $this->assertSame(['Ouverte'], array_column($this->app->meetings()->show($this->u($this->bob), $ids[1])['previousActions'], 'title'));
         $this->assertSame([], $this->app->meetings()->show($this->u($this->bob), $ids[0])['previousActions']);
     }

@@ -46,7 +46,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 4b. Messagerie : le confort | Pièces jointes (photos réduites, .docx, .xlsx, PDF), réponses citées, réactions, modification et suppression sous 15 minutes, envoi sans doublon | ✅ |
 | 4c. Messagerie : l'organisation | Salons, salons de service, alertes par conversation, accusés de lecture, recherche (indicateur de saisie reporté au lot 10) | ✅ |
 | 5a. Calendrier | Agenda personnel (semaine, mois, liste), invitations et réponses, rappels, séries, disponibilités, export et abonnement iCalendar | ✅ |
-| 5b. Réunions | Convocations, ordre du jour, comptes rendus, décisions, actions (reliées aux tâches au lot 6) | 🔜 |
+| 5b. Réunions | Convocations, ordre du jour, comptes rendus, décisions, actions (reliées aux tâches au lot 6) | ✅ |
 | 6. Tâches + projets | Tâches, Kanban, commentaires, pièces jointes, historique ; projets, membres, jalons, progression | ⏳ |
 | 7. Documents | Dossiers, versions, permissions, corbeille, téléchargement sécurisé, recherche | ⏳ |
 | 8. Annonces | Ciblage par service, publication différée, expiration, accusés de lecture | ⏳ |
@@ -129,3 +129,12 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Tests : 271 PHPUnit ; dans Chromium, affichage d'un push par le service worker, parcours activation → liste → déconnexion avec un service push simulé. Vérifié en production le 05/12/2026 sur Android (Chrome) avec « Envoyer une alerte de test ». Non testé : iPhone.
 - Relecture finale indépendante : 1 point important (adresse d'abonnement contenant un octet nul : envoi du lot interrompu) et 5 mineurs ; tous corrigés (273 tests).
 - Aussi : PHPMailer 7.4 (8 failles publiées corrigées) ; page 503 explicite quand la base est injoignable (au lieu d'une erreur 419).
+
+### Lot 5b — Réunions — 05/12/2026
+- Conception : `docs/superpowers/specs/2026-12-05-reunions-5b-design.md` (approuvée telle quelle) ; plan : `docs/superpowers/plans/2026-12-05-lot5b-reunions.md`.
+- Livré : réunion = évènement du calendrier + contenu (migration 0011) ; ordre du jour, convocation, secrétaire de séance, compte rendu (notes, présence, décisions, actions), diffusion verrouillée et réouverture journalisée ; « Mes actions » (aussi sur l'accueil), registre des décisions, actions ouvertes des séances précédentes d'une série, impression.
+- Choix : participants seulement (administrateur compris) ; actions notifiées une fois, à la diffusion ; conflit de rédaction détecté par numéro de version ; pas de JavaScript obligatoire (lignes vides ajoutées par « Enregistrer et ajouter des lignes »).
+- Accepté : après réouverture, le responsable voit déjà dans « Mes actions » les retouches de son action avant la rediffusion.
+- Tests : 293 PHPUnit ; parcours Playwright `tests/e2e/meetings.js` (ordinateur et téléphone, impression, cibles 44 px).
+- Relecture finale indépendante : 1 point important (actions des séances précédentes visibles en brouillon ou par une personne non invitée à ces séances) et 4 mineurs ; tous corrigés sauf celui accepté ci-dessus.
+- Aussi : l'anti double envoi garde la valeur du bouton cliqué ; avatar à initiales non étiré dans les listes de participants.

@@ -2,6 +2,7 @@
 <form method="post" action="<?= e(url('/meetings/actions/' . (int) $a['id'])) ?>" class="kb-action-toggle">
     <?= csrf_field() ?>
     <input type="hidden" name="back" value="<?= e($back) ?>">
+    <?php if (!empty($from)): ?><input type="hidden" name="from" value="<?= (int) $from ?>"><?php endif; ?>
     <?php if ($a['status'] === 'open'): ?>
         <input type="hidden" name="done" value="1">
         <button class="btn btn-outline-success btn-sm" type="submit" aria-label="Marquer « <?= e($a['title']) ?> » comme faite"><i data-lucide="check" aria-hidden="true"></i> Fait</button>

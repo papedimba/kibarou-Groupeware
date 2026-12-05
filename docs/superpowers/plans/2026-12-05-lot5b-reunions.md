@@ -17,7 +17,7 @@
 
 ## Tâches
 
-- [ ] 1. Migration 0011, types de notification, libellés d'audit, `App::meetings()`.
-- [ ] 2. `MeetingService` + `tests/Integration/MeetingServiceTest.php` (droits, ordre du jour, convocation, compte rendu, diffusion, réouverture, conflit, actions, série, annulé).
-- [ ] 3. Routes, `MeetingController`, vues (liste à onglets, réunion, ordre du jour, compte rendu, impression), lien depuis la page d'évènement, menu, encart du tableau de bord + `tests/Integration/MeetingPagesTest.php` (404 non-participant, registre filtré).
-- [ ] 4. Parcours Playwright, documentation (PLAN.md, ADMINISTRATION.md), revue finale indépendante, corrections, paquet de livraison.
+- [x] 1. Migration 0011, types de notification, libellés d'audit, `App::meetings()`.
+- [x] 2. `MeetingService` + `tests/Integration/MeetingServiceTest.php` (droits, ordre du jour, convocation, compte rendu, diffusion, réouverture, conflit, actions, série, annulé).
+- [x] 3. Routes, `MeetingController`, vues (liste à onglets, réunion, ordre du jour, compte rendu, impression), lien depuis la page d'évènement, menu, encart du tableau de bord + `tests/Integration/MeetingPagesTest.php` (404 non-participant, registre filtré).
+- [x] 4. Parcours Playwright, documentation (PLAN.md, ADMINISTRATION.md), revue finale indépendante, corrections, paquet de livraison.

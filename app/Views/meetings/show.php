@@ -15,7 +15,8 @@ $me = (int) $currentUser['id'];
 $decisionsBy = $actionsBy = [];
 foreach ($decisions as $d) { $decisionsBy[(int) $d['item_id']][] = $d; }
 foreach ($actions as $a) { $actionsBy[(int) $a['item_id']][] = $a; }
-$block = function (int $itemId) use ($decisionsBy, $actionsBy, $me, $event): string {
+$today = (new DateTimeImmutable('now', $calendar->timezone()))->format('Y-m-d');
+$block = function (int $itemId) use ($decisionsBy, $actionsBy, $me, $event, $today): string {
     $html = '';
     foreach ($decisionsBy[$itemId] ?? [] as $d) {
         $html .= '<p class="kb-minutes-decision"><strong>Décision :</strong> ' . e($d['text']) . '</p>';
@@ -23,7 +24,7 @@ $block = function (int $itemId) use ($decisionsBy, $actionsBy, $me, $event): str
     if (($actionsBy[$itemId] ?? []) !== []) {
         $html .= '<ul class="kb-actions kb-actions-compact">';
         foreach ($actionsBy[$itemId] as $a) {
-            $a += ['overdue' => $a['status'] === 'open' && $a['due_date'] !== null && $a['due_date'] < date('Y-m-d')];
+            $a += ['overdue' => $a['status'] === 'open' && $a['due_date'] !== null && $a['due_date'] < $today];
             $html .= '<li class="kb-action' . ($a['status'] === 'done' ? ' kb-action-done' : '') . '"><div class="kb-action-text"><span class="kb-action-title">' . e($a['title']) . '</span>'
                 . '<span class="kb-action-meta">' . e($a['assignee_name']) . ($a['due_date'] ? ' · pour le ' . e(date('d/m/Y', strtotime((string) $a['due_date']))) : '') . ($a['status'] === 'done' ? ' · faite' : ($a['overdue'] ? ' · <span class="text-alert fw-semibold">en retard</span>' : '')) . '</span></div>'
                 . ((int) $a['assignee_id'] === $me || (int) $event['organizer_id'] === $me ? $this->partial('meetings/_action_toggle', ['a' => $a, 'back' => 'meeting']) : '')
@@ -114,7 +115,7 @@ $block = function (int $itemId) use ($decisionsBy, $actionsBy, $me, $event): str
                     <?php foreach ($previousActions as $a): ?>
                         <li class="kb-action"><div class="kb-action-text"><span class="kb-action-title"><?= e($a['title']) ?></span>
                             <span class="kb-action-meta"><?= e($a['assignee_name']) ?><?= $a['due_date'] ? ' · pour le ' . e(date('d/m/Y', strtotime((string) $a['due_date']))) : '' ?> · décidée <?= e($calendar->when($a)) ?></span></div>
-                            <?php if ((int) $a['assignee_id'] === $me || $isOrganizer): ?><?= $this->partial('meetings/_action_toggle', ['a' => $a, 'back' => 'meeting']) ?><?php endif; ?>
+                            <?php if ((int) $a['assignee_id'] === $me || $isOrganizer): ?><?= $this->partial('meetings/_action_toggle', ['a' => $a, 'back' => 'meeting', 'from' => $id]) ?><?php endif; ?>
                         </li>
                     <?php endforeach; ?>
                 </ul>

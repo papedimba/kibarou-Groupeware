@@ -56,9 +56,11 @@ final class MeetingService
             $previous = $this->db->fetchAll(
                 "SELECT a.*, CONCAT(u.first_name, ' ', u.last_name) AS assignee_name, e.start_at, e.start_date, e.all_day
                  FROM meeting_actions a JOIN events e ON e.id = a.event_id JOIN users u ON u.id = a.assignee_id
+                 JOIN meetings m ON m.event_id = a.event_id AND (m.minutes_status = 'published' OR a.notified_at IS NOT NULL)
+                 JOIN event_participants p ON p.event_id = a.event_id AND p.user_id = ?
                  WHERE e.series_id = ? AND a.status = 'open' AND COALESCE(e.start_at, e.start_date) < COALESCE(?, ?)
                  ORDER BY COALESCE(e.start_at, e.start_date), a.id",
-                [$event['series_id'], $event['start_at'], $event['start_date']],
+                [$me, $event['series_id'], $event['start_at'], $event['start_date']],
             );
         }
         return [
@@ -90,6 +92,7 @@ final class MeetingService
         if ((int) $event['organizer_id'] !== (int) $actor['id']) {
             throw new HttpException(403);
         }
+        $this->requireConfirmed($event);
         if ($userId !== null && !$this->isParticipant($eventId, $userId)) {
             throw new ValidationException(['secretary' => 'Le secrétaire doit être un participant.']);
         }
@@ -291,6 +294,7 @@ final class MeetingService
         if ((int) $event['organizer_id'] !== (int) $actor['id']) {
             throw new HttpException(403);
         }
+        $this->requireConfirmed($event);
         if ($meeting['minutes_status'] !== 'published') {
             return;
         }
@@ -388,13 +392,18 @@ final class MeetingService
         if (!$this->isEditor($event, $meeting, (int) $actor['id'])) {
             throw new HttpException(403);
         }
-        if ($event['status'] !== 'confirmed') {
-            throw new HttpException(409, 'Cet évènement est annulé : la réunion n\'est plus modifiable.');
-        }
+        $this->requireConfirmed($event);
         if ($draftOnly && $meeting['minutes_status'] === 'published') {
             throw new HttpException(409, 'Le compte rendu est diffusé : l\'organisateur doit le rouvrir pour le modifier.');
         }
         return [$event, $meeting];
+    }
+
+    private function requireConfirmed(array $event): void
+    {
+        if ($event['status'] !== 'confirmed') {
+            throw new HttpException(409, 'Cet évènement est annulé : la réunion n\'est plus modifiable.');
+        }
     }
 
     /** Refuse un enregistrement fait sur une version dépassée, puis passe à la version suivante. */

@@ -120,7 +120,8 @@ final class MeetingController extends Controller
     {
         $done = $request->str('done') === '1';
         $eventId = $this->app->meetings()->setActionDone($this->user(), $this->id($request), $done);
-        $back = $request->str('back') === 'meeting' ? "/meetings/$eventId" : ($request->str('back') === 'home' ? '/' : '/meetings/actions');
+        $from = $request->int('from'); // page de réunion d'où l'on vient (l'action peut venir d'une occurrence précédente)
+        $back = $request->str('back') === 'meeting' ? '/meetings/' . ($from ?: $eventId) : ($request->str('back') === 'home' ? '/' : '/meetings/actions');
         return $this->redirect($back, $done ? 'Action marquée comme faite.' : 'Action rouverte.');
     }
 }
