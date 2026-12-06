@@ -87,7 +87,7 @@ UPDATE modules SET is_enabled = 1 WHERE slug = 'tasks';
 
 -- Actions de réunion déjà diffusées : elles deviennent des tâches (créateur = organisateur, qui les suit).
 INSERT INTO tasks (title, status, priority, assignee_id, created_by, due_date, source, event_id, meeting_action_id, done_at, created_at, updated_at)
-SELECT a.title, IF(a.status = 'done', 'done', 'todo'), 'normal', a.assignee_id, e.organizer_id, a.due_date, 'meeting', a.event_id, a.id, a.done_at, a.created_at, UTC_TIMESTAMP()
+SELECT LEFT(a.title, 200), IF(a.status = 'done', 'done', 'todo'), 'normal', a.assignee_id, e.organizer_id, a.due_date, 'meeting', a.event_id, a.id, a.done_at, a.created_at, UTC_TIMESTAMP()
 FROM meeting_actions a JOIN events e ON e.id = a.event_id
 WHERE a.notified_at IS NOT NULL;
 INSERT IGNORE INTO task_watchers (task_id, user_id)

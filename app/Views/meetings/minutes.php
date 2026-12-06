@@ -14,6 +14,8 @@ $decRows = $o ? array_values(array_filter((array) ($old['decisions'] ?? []), 'is
 $actRows = $o ? array_values(array_filter((array) ($old['actions'] ?? []), 'is_array'))
     : array_map(static fn ($a) => ['id' => $a['id'], 'item_id' => $a['item_id'], 'title' => $a['title'], 'assignee' => $a['assignee_id'], 'due' => $a['due_date']], $actions);
 $decRows = array_merge($decRows, array_fill(0, 2, ['item_id' => '', 'text' => '']));
+$participantIds = array_map('intval', array_column($participants, 'user_id'));
+$assigneeNames = array_column($actions, 'assignee_name', 'assignee_id'); // responsable d'une tâche confiée hors des participants
 $actRows = array_merge($actRows, array_fill(0, 2, ['item_id' => '', 'title' => '', 'assignee' => '', 'due' => '']));
 $itemSelect = static function (string $name, string $fieldId, $value) use ($items): string {
     $html = '<select class="form-select" id="' . e($fieldId) . '" name="' . e($name) . '"><option value="">Hors ordre du jour</option>';
@@ -113,6 +115,9 @@ $itemSelect = static function (string $name, string $fieldId, $value) use ($item
                         <label class="form-label small" for="act-who-<?= $i ?>">Responsable</label>
                         <select class="form-select<?= invalid($errors, "actions.$i.assignee") ?>" id="act-who-<?= $i ?>" name="actions[<?= $i ?>][assignee]">
                             <option value="">—</option>
+                            <?php $who = (int) ($a['assignee'] ?? 0); if ($who > 0 && !in_array($who, $participantIds, true) && isset($assigneeNames[$who])): ?>
+                                <option value="<?= $who ?>" selected><?= e($assigneeNames[$who]) ?> (tâche confiée)</option>
+                            <?php endif; ?>
                             <?php foreach ($participants as $p): ?>
                                 <option value="<?= (int) $p['user_id'] ?>"<?= (int) ($a['assignee'] ?? 0) === (int) $p['user_id'] ? ' selected' : '' ?>><?= e($p['first_name'] . ' ' . $p['last_name']) ?></option>
                             <?php endforeach; ?>

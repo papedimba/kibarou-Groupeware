@@ -103,7 +103,7 @@ final class TaskService
                 'priority' => $data['priority'], 'assignee_id' => $assignee, 'updated_at' => now_utc()], ['id' => $id]);
             $this->recordChanges($id, $me, $task, ['title' => $data['title'], 'due_date' => $data['due_date'], 'priority' => $data['priority'], 'assignee_id' => $assignee]);
             $this->setWatchers($id, $data['watchers'], $assignee, (int) $task['created_by']);
-            $this->mirrorAction($task, ['title' => mb_substr($data['title'], 0, 255), 'due_date' => $data['due_date'], 'assignee_id' => $assignee]);
+            $this->mirrorAction($task, ($data['title'] !== $task['title'] ? ['title' => $data['title']] : []) + ['due_date' => $data['due_date'], 'assignee_id' => $assignee]); // titre recopié seulement s'il change (l'action peut en avoir un plus long)
         });
         if ($assignee !== (int) $task['assignee_id']) {
             $this->notifyAssigned($actor, $id, $assignee, $data['title']);
@@ -115,7 +115,7 @@ final class TaskService
     {
         $this->requireEditable((int) $actor['id'], $id);
         if (!isset(self::STATUSES[$status])) {
-            throw new ValidationException(['status' => 'État inconnu.']);
+            throw new HttpException(400, 'État inconnu.');
         }
         $this->applyStatus($id, $status, $actor);
     }
@@ -182,15 +182,20 @@ final class TaskService
             }
         } catch (\Throwable $e) {
             $this->files->deleteFiles($stored); // pas de fichier orphelin si le 2e est refusé
+            throw $e instanceof ValidationException ? new ValidationException(['files' => implode(' ', $e->errors)]) : $e;
+        }
+        try {
+            $this->db->transaction(function () use ($id, $me, $body, $stored) {
+                $cid = $this->db->insert('task_comments', ['task_id' => $id, 'user_id' => $me, 'body' => $body, 'created_at' => now_utc()]);
+                foreach ($stored as $s) {
+                    $this->db->insert('task_attachments', $s + ['task_id' => $id, 'comment_id' => $cid, 'uploader_id' => $me]);
+                }
+                $this->db->update('tasks', ['updated_at' => now_utc()], ['id' => $id]);
+            });
+        } catch (\Throwable $e) {
+            $this->files->deleteFiles($stored);
             throw $e;
         }
-        $this->db->transaction(function () use ($id, $me, $body, $stored) {
-            $cid = $this->db->insert('task_comments', ['task_id' => $id, 'user_id' => $me, 'body' => $body, 'created_at' => now_utc()]);
-            foreach ($stored as $s) {
-                $this->db->insert('task_attachments', $s + ['task_id' => $id, 'comment_id' => $cid, 'uploader_id' => $me]);
-            }
-            $this->db->update('tasks', ['updated_at' => now_utc()], ['id' => $id]);
-        });
         foreach ($this->followers($task) as $uid) {
             if ($uid !== $me) {
                 $this->notifier->notify($uid, 'task.comment', 'Commentaire de ' . $this->name($actor) . ' sur : ' . $this->short($task['title']), '/tasks/' . $id, null, $me);
@@ -293,7 +298,10 @@ final class TaskService
     public function fromMeetingAction(array $actor, array $action, array $event): void
     {
         $me = (int) $actor['id'];
-        $task = $this->db->fetch('SELECT * FROM tasks WHERE meeting_action_id = ? AND deleted_at IS NULL', [$action['id']]);
+        $task = $this->db->fetch('SELECT * FROM tasks WHERE meeting_action_id = ?', [$action['id']]);
+        if ($task !== null && $task['deleted_at'] !== null) {
+            return; // supprimée par son créateur : la rediffusion ne la recrée pas (et l'action reste seule)
+        }
         $assignee = (int) $action['assignee_id'];
         if ($task === null) {
             $id = $this->db->insert('tasks', [

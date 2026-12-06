@@ -264,6 +264,46 @@ final class MeetingServiceTest extends IntegrationTestCase
         $this->assertSame('done', $this->app->db()->value('SELECT status FROM meeting_actions WHERE id = ?', [$first]));
     }
 
+    public function testTaskReassignedOutsideMeetingOrDeletedDoesNotBlockRepublish(): void
+    {
+        $id = $this->meeting();
+        $long = str_repeat('Vérifier les coffrages ', 10) . 'fin'; // > 200 caractères : l'action garde son intitulé complet
+        $this->minutes($id, $this->org, ['actions' => [
+            ['item_id' => '', 'title' => 'Appeler le grutier', 'assignee' => (string) $this->bob, 'due' => ''],
+            ['item_id' => '', 'title' => $long, 'assignee' => (string) $this->bob, 'due' => ''],
+        ]]);
+        $this->app->meetings()->publish($this->u($this->org), $id, $this->version($id));
+        $db = $this->app->db();
+        [$a1, $a2] = array_map('intval', array_column($db->fetchAll('SELECT id FROM meeting_actions WHERE event_id = ? ORDER BY id', [$id]), 'id'));
+        $t1 = (int) $db->value('SELECT id FROM tasks WHERE meeting_action_id = ?', [$a1]);
+        $t2 = (int) $db->value('SELECT id FROM tasks WHERE meeting_action_id = ?', [$a2]);
+
+        // Le créateur (organisateur, qui a diffusé) confie la 1re hors des participants et supprime la 2e.
+        $this->app->tasks()->update($this->u($this->org), $t1, ['title' => 'Appeler le grutier', 'description' => '', 'assignee' => (string) $this->out, 'due' => '', 'priority' => 'normal', 'watchers' => []]);
+        $this->assertSame($this->out, (int) $db->value('SELECT assignee_id FROM meeting_actions WHERE id = ?', [$a1]));
+        $this->app->tasks()->update($this->u($this->org), $t2, ['title' => mb_substr($long, 0, 200), 'description' => '', 'assignee' => (string) $this->bob, 'due' => '2027-03-01', 'priority' => 'high', 'watchers' => []]);
+        $this->assertSame($long, $db->value('SELECT title FROM meeting_actions WHERE id = ?', [$a2]), 'titre long de l\'action conservé');
+        $this->app->tasks()->delete($this->u($this->org), $t2);
+
+        // Réouverture : le formulaire reprend les actions telles quelles, l'enregistrement et la rediffusion passent.
+        $this->app->meetings()->reopen($this->u($this->org), $id);
+        $this->minutes($id, $this->org, ['actions' => [
+            ['id' => (string) $a1, 'item_id' => '', 'title' => 'Appeler le grutier', 'assignee' => (string) $this->out, 'due' => ''],
+            ['id' => (string) $a2, 'item_id' => '', 'title' => $long, 'assignee' => (string) $this->bob, 'due' => ''],
+        ]]);
+        $this->app->meetings()->publish($this->u($this->org), $id, $this->version($id));
+        $this->assertSame($this->out, (int) $db->value('SELECT assignee_id FROM tasks WHERE id = ?', [$t1]));
+        $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM tasks WHERE meeting_action_id = ? AND deleted_at IS NULL', [$a2]), 'tâche supprimée non recréée');
+        // Une action nouvelle confiée hors des participants reste refusée.
+        $this->app->meetings()->reopen($this->u($this->org), $id);
+        try {
+            $this->minutes($id, $this->org, ['actions' => [['item_id' => '', 'title' => 'Nouvelle', 'assignee' => (string) $this->out, 'due' => '']]]);
+            $this->fail('Responsable hors des participants refusé pour une nouvelle action');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('actions.0.assignee', $e->errors);
+        }
+    }
+
     public function testDecisionRegisterOnlyPublishedAndMine(): void
     {
         $id = $this->meeting();

@@ -122,6 +122,16 @@ final class TaskServiceTest extends IntegrationTestCase
         $att = (int) $comments[0]['attachments'][0]['id'];
         $this->assertSame('devis.pdf', $this->app->tasks()->attachment($this->boss, $att)['original_name']);
         $this->assertStatus(404, fn () => $this->app->tasks()->attachment($this->createUser('z@kibarou.test'), $att));
+        // Fichier refusé : le motif est rattaché au champ des pièces jointes, rien ne reste sur le disque.
+        $bad = tempnam(sys_get_temp_dir(), 'kb');
+        file_put_contents($bad, 'MZ pas un document');
+        try {
+            $this->app->tasks()->comment($this->u($this->bob), $id, 'x', [['name' => 'virus.exe', 'type' => 'application/octet-stream', 'tmp_name' => $bad, 'error' => 0, 'size' => filesize($bad)]]);
+            $this->fail('Fichier refusé attendu');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('files', $e->errors);
+        }
+        $this->assertStatus(400, fn () => $this->app->tasks()->setStatus($this->u($this->bob), $id, 'archived'));
         $this->expectException(ValidationException::class);
         $this->app->tasks()->comment($this->u($this->bob), $id, '   ', []);
     }

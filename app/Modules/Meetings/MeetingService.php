@@ -180,6 +180,8 @@ final class MeetingService
         }
         $items = array_map('intval', array_column($this->db->fetchAll('SELECT id FROM meeting_items WHERE event_id = ?', [$eventId]), 'id'));
         $people = array_map('intval', array_column($this->db->fetchAll('SELECT user_id FROM event_participants WHERE event_id = ?', [$eventId]), 'user_id'));
+        // Une action dont la tâche a été confiée hors des participants garde ce responsable (la tâche fait foi).
+        $current = array_map('intval', array_column($this->db->fetchAll('SELECT id, assignee_id FROM meeting_actions WHERE event_id = ?', [$eventId]), 'assignee_id', 'id'));
         $itemOf = static fn ($v) => in_array((int) $v, $items, true) ? (int) $v : null;
         $errors = [];
 
@@ -221,7 +223,7 @@ final class MeetingService
             if (mb_strlen($title) > 255) {
                 $errors["actions.$i.title"] = 'Intitulé trop long (255 caractères au plus).';
             }
-            if (!in_array($assignee, $people, true)) {
+            if (!in_array($assignee, $people, true) && ($assignee === 0 || ($current[(int) ($a['id'] ?? 0)] ?? 0) !== $assignee)) {
                 $errors["actions.$i.assignee"] = 'Choisissez un responsable parmi les participants.';
             }
             if ($due !== '' && \DateTimeImmutable::createFromFormat('!Y-m-d', $due)?->format('Y-m-d') !== $due) {
