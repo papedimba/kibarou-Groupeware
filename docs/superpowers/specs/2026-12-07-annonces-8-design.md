@@ -1,6 +1,6 @@
 # Lot 8 — Annonces : conception
 
-Statut : rédigé le 07/12/2026 ; en attente d'approbation.
+Statut : approuvé le 07/12/2026 (4 choix validés).
 Références : PLAN.md (lot 8 : ciblage par service, publication différée, expiration, accusés de lecture) ; services et sous-services (lots 1-2) ; notifications, récapitulatif email et push (lots 3, 3b) ; pièces jointes contrôlées de la messagerie (lot 4b) ; module `announcements` déjà déclaré (désactivé) en base.
 
 ## 1. Intention

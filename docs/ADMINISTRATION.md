@@ -102,6 +102,13 @@ d'un utilisateur ferme ses sessions, pour que ses nouveaux droits s'appliquent t
 - L'avancement est calculé (tâches terminées / tâches du projet). Rappel au chef de projet la veille d'un jalon non atteint, à partir de 7 h (`cron:run`).
 - Un projet terminé ne reçoit plus de tâche ni de jalon (le rouvrir en changeant son état). Suppression : sans tâche ouverte, notée au journal d'audit.
 
+### Annonces (lot 8)
+- Menu **Annonces** (pastille du nombre non lu). Publient : les rôles qui ont `announcements.publish_all` (administrateur, directeur) pour toute l'entreprise ou n'importe quel service ; les rôles qui ont `announcements.publish` (chef de service) pour le service qu'ils dirigent et le leur, sous-services compris. Tout le monde lit (`announcements.view`).
+- Le public est calculé à la publication (comptes actifs, sous-services compris) puis figé ; un nouvel arrivant est ajouté aux annonces en cours qui le concernent par `cron:run` (prévenu si l'annonce a moins de 7 jours).
+- Annonce **importante** : confirmation « J'ai pris connaissance » demandée à chacun, bandeau à l'accueil jusqu'à confirmation ; alerte et email immédiats, non désactivables. Annonce normale : alerte et email en récapitulatif.
+- Publication programmée : envoyée par `cron:run` (au plus 5 minutes après l'heure prévue). Expiration : l'annonce passe en archives à la fin du jour choisi.
+- L'auteur et la direction voient le suivi (lus, confirmés, noms des retardataires) et peuvent relancer une fois par 24 h. Retrait d'une annonce publiée : noté au journal d'audit.
+
 ### Documents (lot 7)
 - Menu **Documents**. Les droits se posent sur l'espace et valent pour tous ses dossiers : **Lecture**, **Contribution** (envoyer, nouvelle version, renommer, déplacer, mettre ses propres fichiers à la corbeille), **Gestion** (tout, dont la corbeille).
 - **Entreprise** : tout le monde lit ; gèrent les rôles qui ont `documents.manage_company` (administrateur, directeur). **Service** : créé automatiquement ; les membres du service contribuent, son responsable gère. **Projet** : créé par le chef de projet (bouton « Créer les documents du projet ») ; les membres contribuent, le chef gère, `projects.view_all` lit. **Espace libre** : créé par un administrateur, qui en choisit les membres et leur accès (bouton « Membres »).

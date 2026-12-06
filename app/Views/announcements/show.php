@@ -33,7 +33,7 @@ $people = static fn (array $rows): string => implode(', ', array_map(static fn (
         <?php endif; ?>
     </div>
 
-    <?php if ((int) $a['important'] && $a['is_recipient'] && $a['status'] === 'published'): ?>
+    <?php if ((int) $a['important'] && $a['is_recipient'] && $a['status'] === 'published' && (int) $a['author_id'] !== (int) $currentUser['id']): ?>
         <?php if ($a['acknowledged_at'] === null): ?>
             <form class="kb-ann-ack" method="post" action="<?= e(url("/announcements/$id/acknowledge")) ?>">
                 <?= csrf_field() ?>

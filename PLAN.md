@@ -50,7 +50,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 6a. Tâches | Tâches, Kanban, commentaires, pièces jointes, historique ; actions de réunion devenues tâches | ✅ |
 | 6b. Projets | Projets, membres, jalons, avancement ; tâches rattachées | ✅ |
 | 7. Documents | Dossiers, versions, permissions, corbeille, téléchargement sécurisé, recherche | ✅ |
-| 8. Annonces | Ciblage par service, publication différée, expiration, accusés de lecture | ⏳ |
+| 8. Annonces | Ciblage par service, publication différée, expiration, accusés de lecture | ✅ |
 | 9. Workflows | Définitions configurables (étapes, validateurs), demandes, historique ; modèles congé, matériel, véhicule, informatique | ⏳ |
 | 3b. Notifications push | Alertes téléphone verrouillé / navigateur fermé (Web Push), sans texte des messages ; installation sur l'écran d'accueil | ✅ |
 | 10. Durcissement + mise en production | Revue de sécurité, tests de charge du polling, sauvegardes automatisées, PWA hors ligne (cache) | ⏳ |
@@ -160,3 +160,7 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Choix : morceaux de 4 Mo (sous la limite courante de 8 Mo des requêtes) ; l'archivage d'un espace est calculé (service inactif, projet supprimé) plutôt que stocké.
 - Relecture finale indépendante : aucune fuite de droits ; 2 points importants (un morceau d'envoi arrivé en retard pouvait laisser un trou rempli de zéros : la taille réelle du fichier fait désormais foi sous verrou ; un échec de vignette laissait un fichier orphelin sur le disque) et 6 mineurs (restauration d'un dossier ressortant le contenu d'un sous-dossier encore à la corbeille ; double entrée d'audit à la purge ; taille des morceaux adaptée au `post_max_size` de l'hébergement ; profondeur vérifiée à la restauration ; 10 envois ouverts au plus par personne ; règle des macros des anciens formats documentée) ; tous traités, avec tests. PDF : politique de sécurité adaptée pour le lecteur du navigateur.
 - Tests : PHPUnit `DocumentServiceTest`, `DocumentPagesTest` ; parcours Playwright `tests/e2e/documents.js` (fichier de 9 Mo en 3 morceaux, ordinateur et téléphone).
+### Lot 8 — Annonces — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-annonces-8-design.md` (approuvée avec les 4 choix proposés : direction pour tous, chef de service pour son service ; ciblage entreprise ou services, sous-services compris ; lecture notée à l'ouverture et confirmation des annonces importantes, avec noms ; alertes immédiates et obligatoires pour les importantes, récapitulatif sinon).
+- Livré (migration 0016) : annonces (brouillon, publication immédiate ou programmée, expiration, épinglage, pièces jointes contrôlées), public figé et nouveaux arrivants ajoutés par `cron:run`, bandeau et carte à l'accueil, pastille du menu, recherche, suivi et relance (une par 24 h), retrait (audit).
+- Tests : PHPUnit `AnnouncementServiceTest`, `AnnouncementPagesTest` ; parcours Playwright `tests/e2e/announcements.js` (ordinateur et téléphone).
