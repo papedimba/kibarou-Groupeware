@@ -44,6 +44,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             <?php endif; ?>
             <?php if (can('calendar.use')): ?><?= $nav('/calendar', 'calendar-days', 'Calendrier') ?><?= $nav('/meetings', 'clipboard-list', 'Réunions') ?><?php endif; ?>
             <?php if (can('tasks.use')): ?><?= $nav('/tasks', 'list-checks', 'Tâches') ?><?= $nav('/projects', 'folder-kanban', 'Projets') ?><?php endif; ?>
+            <?php if (can('documents.use')): ?><?= $nav('/documents', 'folder-open', 'Documents') ?><?php endif; ?>
             <?php if (can('directory.view')): ?><?= $nav('/directory', 'contact', 'Annuaire') ?><?php endif; ?>
             <?= $nav('/profile', 'user', 'Mon profil') ?>
             <?php if (can('admin.access')): ?>
@@ -135,6 +136,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
 <script src="<?= e(asset('vendor/lucide/lucide.min.js')) ?>"></script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
 <?php if (str_starts_with($currentPath, '/chat')): ?><script src="<?= e(asset('js/chat-attachments.js')) ?>"></script><script src="<?= e(asset('js/chat.js')) ?>"></script><?php endif; ?>
+<?php if ($currentPath === '/documents'): ?><script src="<?= e(asset('js/documents.js')) ?>"></script><?php endif; ?>
 <?php if ($currentPath === '/tasks' || $currentPath === '/projects'): ?><script src="<?= e(asset('js/tasks.js')) ?>"></script><?php endif; ?>
 </body>
 </html>

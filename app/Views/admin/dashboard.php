@@ -1,5 +1,5 @@
 <?php
-/** @var array<string,mixed> $stats @var string|null $cronLast @var bool $chatStorageWarn @var list<array<string,mixed>> $recent */
+/** @var array<string,mixed> $stats @var string|null $cronLast @var bool $chatStorageWarn @var list<array<string,mixed>> $recent @var list<array<string,mixed>> $docUsage */
 $this->layout('layouts/app', ['title' => 'Administration', 'breadcrumbs' => [['Administration', null]]]);
 $cronLate = $cronLast === null || strtotime($cronLast . ' UTC') < time() - 1800;
 $cards = [
@@ -35,6 +35,21 @@ $cards = [
         </div>
     <?php endforeach; ?>
 </div>
+<?php if ($docUsage !== []): ?>
+    <div class="card mb-4">
+        <h2 class="card-header h6 m-0">Documents : espace disque par espace</h2>
+        <table class="table m-0 align-middle">
+            <thead><tr><th scope="col">Espace</th><th scope="col" class="text-end">Fichiers</th><th scope="col" class="text-end">Taille (toutes versions)</th></tr></thead>
+            <tbody>
+                <?php foreach ($docUsage as $u): ?>
+                    <tr><td><?= e($u['name']) ?> <span class="text-secondary small">(<?= e(\App\Modules\Documents\DocumentService::KINDS[$u['kind']]) ?>)</span></td>
+                        <td class="text-end"><?= (int) $u['files'] ?></td><td class="text-end"><?= e(format_bytes((int) $u['bytes'])) ?></td></tr>
+                <?php endforeach; ?>
+            </tbody>
+            <tfoot><tr><th scope="row">Total</th><td></td><th class="text-end"><?= e(format_bytes(array_sum(array_map('intval', array_column($docUsage, 'bytes'))))) ?></th></tr></tfoot>
+        </table>
+    </div>
+<?php endif; ?>
 <?php if ($recent !== []): ?>
     <div class="card">
         <div class="card-header d-flex justify-content-between">Activité récente <a class="small" href="<?= e(url('/admin/audit')) ?>">Tout voir</a></div>

@@ -31,6 +31,7 @@ final class AdminController extends Controller
             'stats' => $stats,
             'cronLast' => $cronLast,
             'chatStorageWarn' => (int) $stats['chat_storage'] > (int) $this->app->config('chat.storage_warn_mb', 2000) * 1024 * 1024,
+            'docUsage' => array_values(array_filter($this->app->documents()->usage(), static fn ($s) => (int) $s['files'] > 0)),
             'recent' => can('audit.view') ? $this->auditRows(1, 10, [])->items : [],
         ]);
     }

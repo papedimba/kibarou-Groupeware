@@ -2,7 +2,7 @@
 /**
  * @var array<string,mixed> $project @var array{total:int,done:int,percent:?int} $progress @var list<array<string,mixed>> $members
  * @var list<array<string,mixed>> $milestones @var int $overdueTasks @var list<array<string,mixed>> $history
- * @var bool $canManage @var bool $canChangeLead @var bool $isMember @var string $today @var string $tab @var array<string,string> $tabs
+ * @var bool $canManage @var bool $canChangeLead @var ?int $docSpace @var bool $isMember @var string $today @var string $tab @var array<string,string> $tabs
  * @var array<string,string> $errors @var array<string,mixed> $old
  */
 use App\Modules\Projects\ProjectService;
@@ -31,6 +31,11 @@ $historyValue = static fn (string $field, ?string $v): string => match ($field) 
     </div>
     <div class="d-flex flex-wrap gap-2">
         <?php if ($isMember && $open): ?><a class="btn btn-primary" href="<?= e(url("/tasks/new?project=$id&return=project")) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouvelle tâche</a><?php endif; ?>
+        <?php if ($docSpace !== null): ?>
+            <a class="btn btn-outline-primary" href="<?= e(url("/documents/spaces/$docSpace")) ?>"><i data-lucide="folder-open" aria-hidden="true"></i> Documents du projet</a>
+        <?php elseif ((int) $project['lead_id'] === $me && $project['deleted_at'] === null && can('documents.use')): ?>
+            <form method="post" action="<?= e(url("/projects/$id/documents")) ?>"><?= csrf_field() ?><button class="btn btn-outline-primary" type="submit"><i data-lucide="folder-open" aria-hidden="true"></i> Créer les documents du projet</button></form>
+        <?php endif; ?>
         <?php if (!$canManage && $canChangeLead): ?><a class="btn btn-outline-primary" href="<?= e(url("/projects/$id/edit")) ?>">Changer de chef de projet</a><?php endif; ?>
         <?php if ($canManage): ?>
             <a class="btn btn-outline-primary" href="<?= e(url("/projects/$id/edit")) ?>"><i data-lucide="pencil" aria-hidden="true"></i> Modifier</a>

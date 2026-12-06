@@ -60,7 +60,8 @@ final class ProjectController extends Controller
         } elseif ($tab === 'overview') {
             $extra = ['overdue' => array_values(array_filter($this->app->tasks()->forProject($id), static fn ($t) => (int) $t['overdue'] === 1))];
         }
-        return $this->view('projects/show', $data + $extra + ['currentPath' => '/projects', 'tab' => $tab, 'tabs' => self::TABS]);
+        $docSpace = $this->app->rbac()->can($this->user(), 'documents.use') ? $this->app->documents()->projectSpaceId($this->user(), $id) : null;
+        return $this->view('projects/show', $data + $extra + ['currentPath' => '/projects', 'tab' => $tab, 'tabs' => self::TABS, 'docSpace' => $docSpace]);
     }
 
     public function editForm(Request $request): Response

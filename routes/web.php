@@ -13,6 +13,7 @@ use App\Modules\Meetings\MeetingController;
 use App\Modules\Chat\ChannelController;
 use App\Modules\Chat\ChatController;
 use App\Modules\Directory\DirectoryController;
+use App\Modules\Documents\DocumentController;
 use App\Modules\Directory\PresenceController;
 use App\Modules\Install\InstallController;
 use App\Modules\Notifications\NotificationsController;
@@ -128,6 +129,42 @@ return static function (Router $r): void {
             $r->post('/projects/{id}', [ProjectController::class, 'update']);
             $r->post('/projects/{id}/delete', [ProjectController::class, 'delete']);
             $r->post('/projects/{id}/milestones', [ProjectController::class, 'addMilestone']);
+        });
+
+        $r->group(['perm:documents.use'], static function (Router $r) {
+            $d = DocumentController::class;
+            $r->get('/documents', [$d, 'index']);
+            $r->get('/documents/search', [$d, 'search']);
+            $r->get('/documents/spaces/new', [$d, 'newSpace']);
+            $r->post('/documents/spaces', [$d, 'createSpace']);
+            $r->get('/documents/spaces/{id}', [$d, 'space']);
+            $r->get('/documents/spaces/{id}/trash', [$d, 'trash']);
+            $r->get('/documents/spaces/{id}/settings', [$d, 'settings']);
+            $r->post('/documents/spaces/{id}/settings', [$d, 'saveSettings']);
+            $r->post('/documents/spaces/{id}/folders', [$d, 'createFolder']);
+            $r->post('/documents/spaces/{id}/upload', [$d, 'upload']);
+            $r->post('/documents/spaces/{id}/follow', [$d, 'follow']);
+            $r->post('/documents/folders/{id}', [$d, 'renameFolder']);
+            $r->post('/documents/folders/{id}/move', [$d, 'moveFolder']);
+            $r->post('/documents/folders/{id}/delete', [$d, 'deleteFolder']);
+            $r->get('/documents/files/{id}', [$d, 'file']);
+            $r->get('/documents/files/{id}/download', [$d, 'download']);
+            $r->get('/documents/files/{id}/view', [$d, 'open']);
+            $r->get('/documents/files/{id}/thumb', [$d, 'thumb']);
+            $r->post('/documents/files/{id}', [$d, 'updateFile']);
+            $r->post('/documents/files/{id}/move', [$d, 'moveFile']);
+            $r->post('/documents/files/{id}/delete', [$d, 'deleteFile']);
+            $r->post('/documents/files/{id}/versions', [$d, 'newVersion']);
+            $r->get('/documents/versions/{id}/download', [$d, 'downloadVersion']);
+            $r->post('/documents/versions/{id}/restore', [$d, 'restoreVersion']);
+            $r->post('/documents/uploads', [$d, 'startUpload']);
+            $r->post('/documents/uploads/{id}/chunk', [$d, 'chunk']);
+            $r->post('/documents/uploads/{id}/finish', [$d, 'finishUpload']);
+            $r->post('/documents/trash/files/{id}/restore', [$d, 'restoreFile']);
+            $r->post('/documents/trash/files/{id}/purge', [$d, 'purgeFile']);
+            $r->post('/documents/trash/folders/{id}/restore', [$d, 'restoreFolder']);
+            $r->post('/documents/trash/folders/{id}/purge', [$d, 'purgeFolder']);
+            $r->post('/projects/{id}/documents', [$d, 'projectSpace']);
         });
 
         $r->group(['perm:chat.use'], static function (Router $r) {
