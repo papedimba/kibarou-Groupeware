@@ -154,8 +154,6 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Choix : un jalon est marqué atteint par le chef de projet (pas automatiquement) ; suppression d'un projet seulement sans tâche ouverte.
 - Relecture finale indépendante : 1 point important (le créateur d'un projet confié à un autre chef ne pouvait plus l'ouvrir ni changer de chef : il reste désormais membre et ne peut que changer de chef) et 4 mineurs (tâches d'un projet supprimé encore visibles par ses membres : elles quittent le projet ; « Terminées » listait les tâches de tous les projets visibles ; la direction en lecture seule pouvait commenter ; un responsable pouvait rattacher la tâche d'un autre à un projet) ; tous corrigés, avec tests.
 - Tests : 308 PHPUnit ; parcours Playwright `tests/e2e/projects.js` (ordinateur et téléphone).
-
-
 ### Lot 7 — Documents — 06/12/2026
 - Conception : `docs/superpowers/specs/2026-12-06-documents-7-design.md` (approuvée avec les 4 choix proposés : espaces Entreprise, service, projet et libres ; droits lecture / contribution / gestion posés sur l'espace ; 100 Mo par fichier par envoi découpé ; liste fermée de types, PDF ouverts dans le navigateur) ; plan : `docs/superpowers/plans/2026-12-06-lot7-documents.md`.
 - Livré (migration 0015) : espaces (service créé automatiquement, projet à la demande du chef, libres par un administrateur avec leurs membres), dossiers (8 niveaux), fichiers versionnés (même nom = nouvelle version, rétablissement), envoi découpé avec reprise et glisser-déposer, corbeille 30 jours (purge par `cron:run`, audit), recherche dans les noms et descriptions, récents, suivi d'un dossier (`document.added`), journal par fichier, lien depuis le projet, espace disque en administration.
