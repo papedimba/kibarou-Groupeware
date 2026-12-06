@@ -102,6 +102,14 @@ d'un utilisateur ferme ses sessions, pour que ses nouveaux droits s'appliquent t
 - L'avancement est calculé (tâches terminées / tâches du projet). Rappel au chef de projet la veille d'un jalon non atteint, à partir de 7 h (`cron:run`).
 - Un projet terminé ne reçoit plus de tâche ni de jalon (le rouvrir en changeant son état). Suppression : sans tâche ouverte, notée au journal d'audit.
 
+### Documents (lot 7)
+- Menu **Documents**. Les droits se posent sur l'espace et valent pour tous ses dossiers : **Lecture**, **Contribution** (envoyer, nouvelle version, renommer, déplacer, mettre ses propres fichiers à la corbeille), **Gestion** (tout, dont la corbeille).
+- **Entreprise** : tout le monde lit ; gèrent les rôles qui ont `documents.manage_company` (administrateur, directeur). **Service** : créé automatiquement ; les membres du service contribuent, son responsable gère. **Projet** : créé par le chef de projet (bouton « Créer les documents du projet ») ; les membres contribuent, le chef gère, `projects.view_all` lit. **Espace libre** : créé par un administrateur, qui en choisit les membres et leur accès (bouton « Membres »).
+- Les administrateurs n'ont pas d'accès implicite aux espaces de service, de projet ou libres. Un service désactivé ou un projet supprimé rend son espace archivé (lecture seule), jamais supprimé.
+- Fichiers : 100 Mo au maximum, envoyés en morceaux de 4 Mo (indépendant de `upload_max_filesize`, mais `post_max_size` doit rester d'au moins 5 Mo). Sans JavaScript, l'envoi direct est limité par l'hébergement. Types acceptés : PDF, Word, Excel, PowerPoint (récents et anciens), OpenDocument, JPG/PNG/WebP/HEIC, DWG/DXF, ZIP, texte, CSV ; type vérifié sur le contenu. PDF et photos s'ouvrent dans le navigateur, le reste est toujours téléchargé.
+- Corbeille (gestionnaires) : restauration pendant 30 jours, puis suppression définitive par `cron:run` ; toute suppression définitive est notée au journal d'audit. Les envois interrompus sont nettoyés après 24 h.
+- Fichiers stockés dans `storage/private/documents/` (à inclure dans les sauvegardes). L'espace occupé par espace s'affiche sur la vue d'ensemble de l'administration : surveillez-le face au quota de l'hébergement.
+
 ### Salons et salons de service (lot 4c)
 - **Salons** (*Messagerie › Salons*) : ouverts à toute l'entreprise, typiquement un par chantier ou par thème. Chacun les rejoint ou les quitte librement et lit tout l'historique en arrivant. Les alertes y sont coupées par défaut ; chacun peut les activer par l'interrupteur « Alertes » d'une conversation.
 - **Créer un salon** : administrateurs, directeurs et chefs de service (permission « Gérer les salons »). **Modifier, archiver, rouvrir** : administrateurs et directeurs sur tous les salons ; un chef de service sur ceux qu'il a créés. Un salon archivé reste lisible (et peut être rejoint) mais n'accepte plus de messages ; il n'est jamais supprimé.
