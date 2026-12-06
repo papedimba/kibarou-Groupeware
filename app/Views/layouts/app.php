@@ -44,6 +44,9 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             <?php endif; ?>
             <?php if (can('calendar.use')): ?><?= $nav('/calendar', 'calendar-days', 'Calendrier') ?><?= $nav('/meetings', 'clipboard-list', 'Réunions') ?><?php endif; ?>
             <?php if (can('tasks.use')): ?><?= $nav('/tasks', 'list-checks', 'Tâches') ?><?= $nav('/projects', 'folder-kanban', 'Projets') ?><?php endif; ?>
+            <?php if (can('announcements.view')): ?>
+                <a href="<?= e(url('/announcements')) ?>"<?= str_starts_with($currentPath, '/announcements') ? ' class="active" aria-current="page"' : '' ?>><i data-lucide="megaphone" aria-hidden="true"></i>Annonces<?php $announcementsUnread ??= 0; ?><?php if ($announcementsUnread > 0): ?><span class="kb-nav-badge"><?= $announcementsUnread > 99 ? '99+' : (int) $announcementsUnread ?></span><span class="visually-hidden">, <?= (int) $announcementsUnread ?> non lue<?= $announcementsUnread > 1 ? 's' : '' ?></span><?php endif; ?></a>
+            <?php endif; ?>
             <?php if (can('documents.use')): ?><?= $nav('/documents', 'folder-open', 'Documents') ?><?php endif; ?>
             <?php if (can('directory.view')): ?><?= $nav('/directory', 'contact', 'Annuaire') ?><?php endif; ?>
             <?= $nav('/profile', 'user', 'Mon profil') ?>

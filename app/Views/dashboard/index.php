@@ -3,6 +3,7 @@
  * @var array<string,mixed> $currentUser @var array<string,mixed> $me
  * @var array<string,mixed>|null $alerts @var list<array<string,mixed>> $contacts @var array<string,mixed>|null $myStatus
  * @var array<string,string> $errors @var array<string,mixed> $old @var list<array<string,mixed>> $team
+ * @var array{pending:list<array<string,mixed>>,latest:list<array<string,mixed>>} $announcements
  */
 $this->layout('layouts/app', ['title' => 'Accueil']);
 $value = static fn (?string $v): string => $v !== null && $v !== '' ? e($v) : '<span class="text-secondary">Non renseigné</span>';
@@ -10,6 +11,20 @@ $value = static fn (?string $v): string => $v !== null && $v !== '' ? e($v) : '<
 <div class="kb-page-title">
     <h1>Bonjour <?= e($currentUser['first_name']) ?></h1>
 </div>
+
+<?php foreach ($announcements['pending'] as $p): ?>
+    <section class="kb-ann-banner" aria-label="Annonce importante à confirmer">
+        <i data-lucide="megaphone" aria-hidden="true"></i>
+        <p class="m-0"><strong>Annonce importante :</strong> <a href="<?= e(url('/announcements/' . (int) $p['id'])) ?>"><?= e($p['title']) ?></a></p>
+        <?php if ($p['read_at'] !== null): ?>
+            <form method="post" action="<?= e(url('/announcements/' . (int) $p['id'] . '/acknowledge')) ?>">
+                <?= csrf_field() ?><input type="hidden" name="back" value="/"><button class="btn btn-primary" type="submit">J'ai pris connaissance</button>
+            </form>
+        <?php else: ?>
+            <a class="btn btn-primary" href="<?= e(url('/announcements/' . (int) $p['id'])) ?>">Lire et confirmer</a>
+        <?php endif; ?>
+    </section>
+<?php endforeach; ?>
 
 <?php if (can('directory.view')): ?>
     <section class="card mb-4" aria-labelledby="today-title">
@@ -31,6 +46,23 @@ $value = static fn (?string $v): string => $v !== null && $v !== '' ? e($v) : '<
 
 <div class="row g-4">
     <div class="col-lg-7">
+        <?php if ($announcements['latest'] !== []): ?>
+            <section class="card mb-4" aria-labelledby="ann-title">
+                <h2 class="card-header h6 m-0 d-flex justify-content-between align-items-center" id="ann-title">Annonces <a class="small fw-normal" href="<?= e(url('/announcements')) ?>">Tout voir</a></h2>
+                <ul class="list-group list-group-flush">
+                    <?php foreach ($announcements['latest'] as $an): ?>
+                        <li class="list-group-item kb-ann-home">
+                            <a href="<?= e(url('/announcements/' . (int) $an['id'])) ?>"><?= e($an['title']) ?></a>
+                            <span class="kb-ann-meta">
+                                <?php if ((int) $an['pinned']): ?><i data-lucide="pin" aria-label="Épinglée"></i><?php endif; ?>
+                                <?php if ($an['read_at'] === null): ?><span class="kb-badge kb-badge-ok">Nouveau</span><?php endif; ?>
+                                <?= e(format_date($an['published_at'], 'd/m/Y')) ?>
+                            </span>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            </section>
+        <?php endif; ?>
         <?php if (can('tasks.use')): ?>
             <section class="card mb-4" aria-labelledby="tasks-title">
                 <h2 class="card-header h6 m-0 d-flex justify-content-between align-items-center" id="tasks-title">Mes tâches <a class="small fw-normal" href="<?= e(url('/tasks')) ?>">Tout voir</a></h2>

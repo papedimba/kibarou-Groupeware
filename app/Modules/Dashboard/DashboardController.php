@@ -35,6 +35,7 @@ final class DashboardController extends Controller
             'me' => $me,
             'alerts' => $alerts,
             'myTasks' => can('tasks.use') ? $this->app->tasks()->myOpen((int) $user['id'], 5) : [],
+            'announcements' => can('announcements.view') ? $this->app->announcements()->forDashboard($user) : ['pending' => [], 'latest' => []],
             'contacts' => (new UserRepository($db))->adminContacts(),
             'team' => can('directory.view') ? $this->app->presence()->team($user) : [],
             'myStatus' => can('directory.view') ? ($this->app->presence()->current([(int) $user['id']])[(int) $user['id']] ?? null) : null,

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Router;
 use App\Modules\Admin\AdminController;
+use App\Modules\Announcements\AnnouncementController;
 use App\Modules\Auth\AuthController;
 use App\Modules\Dashboard\DashboardController;
 use App\Modules\Calendar\CalendarController;
@@ -129,6 +130,21 @@ return static function (Router $r): void {
             $r->post('/projects/{id}', [ProjectController::class, 'update']);
             $r->post('/projects/{id}/delete', [ProjectController::class, 'delete']);
             $r->post('/projects/{id}/milestones', [ProjectController::class, 'addMilestone']);
+        });
+
+        $r->group(['perm:announcements.view'], static function (Router $r) {
+            $a = AnnouncementController::class;
+            $r->get('/announcements', [$a, 'index']);
+            $r->get('/announcements/new', [$a, 'newForm']);
+            $r->post('/announcements', [$a, 'create']);
+            $r->get('/announcements/attachments/{id}', [$a, 'attachment']);
+            $r->get('/announcements/attachments/{id}/thumb', [$a, 'thumb']);
+            $r->get('/announcements/{id}', [$a, 'show']);
+            $r->get('/announcements/{id}/edit', [$a, 'editForm']);
+            $r->post('/announcements/{id}', [$a, 'update']);
+            $r->post('/announcements/{id}/acknowledge', [$a, 'acknowledge']);
+            $r->post('/announcements/{id}/remind', [$a, 'remind']);
+            $r->post('/announcements/{id}/withdraw', [$a, 'withdraw']);
         });
 
         $r->group(['perm:documents.use'], static function (Router $r) {

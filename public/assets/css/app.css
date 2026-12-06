@@ -832,3 +832,31 @@ a.kb-doc-name:hover { text-decoration: underline; }
     .kb-doc-progress li { grid-template-columns: minmax(0, 1fr) 5rem; }
     .kb-doc-progress-state { grid-column: 1 / -1; }
 }
+
+/* --- Annonces (lot 8) --- */
+.kb-ann-search { display: flex; gap: .35rem; max-width: 28rem; margin-bottom: 1rem; }
+.kb-ann-search .form-control, .kb-ann-search .btn { min-height: 44px; }
+.kb-ann-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .75rem; }
+.kb-ann-item { position: relative; }
+.kb-ann-item.is-unread { border-left: 4px solid var(--kb-blue); }
+.kb-ann-title { font-weight: 700; font-size: 1.05rem; color: var(--kb-text); text-decoration: none; overflow-wrap: anywhere; }
+.kb-ann-title::after { content: ""; position: absolute; inset: 0; }
+.kb-ann-title:hover { text-decoration: underline; }
+.kb-ann-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem; color: var(--kb-gray-500); font-size: .875rem; margin: .3rem 0; }
+.kb-ann-meta svg { width: 14px; height: 14px; }
+.kb-ann-excerpt { color: var(--kb-text); overflow-wrap: anywhere; }
+.kb-ann-body { overflow-wrap: anywhere; font-size: 1.02rem; line-height: 1.6; }
+.kb-ann-ack, .kb-ann-banner { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .9rem 1rem; margin-bottom: 1rem; border-radius: 12px; background: #fff4e6; border: 1px solid #f5c38b; }
+.kb-ann-ack p, .kb-ann-banner p { flex: 1 1 16rem; }
+.kb-ann-ack .btn, .kb-ann-banner .btn { min-height: 44px; }
+.kb-ann-banner > svg { color: #b45309; flex-shrink: 0; }
+.kb-ann-acked { display: flex; align-items: center; gap: .4rem; color: #17803d; font-weight: 600; }
+.kb-ann-files { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+.kb-ann-files img { max-width: 160px; height: auto; border-radius: 8px; border: 1px solid var(--kb-gray-200); }
+.kb-ann-files .btn { min-height: 44px; overflow-wrap: anywhere; text-align: left; }
+.kb-ann-stats { display: flex; flex-wrap: wrap; gap: 1.5rem; font-size: 1.05rem; }
+.kb-ann-form { max-width: 48rem; }
+.kb-ann-deps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); padding-left: 1.5rem; }
+.kb-ann-home { display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; min-height: 44px; }
+.kb-ann-home a { font-weight: 600; overflow-wrap: anywhere; }
+.kb-ann-home .kb-ann-meta { margin: 0; }
