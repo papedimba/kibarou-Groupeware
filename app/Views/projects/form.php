@@ -16,6 +16,25 @@ $members = array_map('intval', (array) ($v['members'] ?? []));
 $lead = (int) ($v['lead'] ?? 0);
 ?>
 <div class="kb-page-title"><h1><?= e($title) ?></h1></div>
+<?php if ($editing && !$edit['canManage']): // créateur du projet : il ne peut que changer de chef de projet ?>
+    <form method="post" action="<?= e(url('/projects/' . (int) $edit['project']['id'])) ?>" class="card kb-narrow">
+        <div class="card-body">
+            <?= csrf_field() ?>
+            <p class="text-secondary">Vous avez créé ce projet : vous pouvez en changer le chef. Le reste est géré par le chef de projet.</p>
+            <label class="form-label" for="lead">Chef de projet</label>
+            <select class="form-select<?= invalid($errors, 'lead') ?>" id="lead" name="lead" required>
+                <?php foreach ($people as $p): ?>
+                    <option value="<?= (int) $p['id'] ?>"<?= $lead === (int) $p['id'] ? ' selected' : '' ?>><?= e($p['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?= field_error($errors, 'lead') ?>
+            <div class="d-flex gap-2 mt-3">
+                <button class="btn btn-primary" type="submit">Enregistrer</button>
+                <a class="btn btn-light" href="<?= e(url('/projects/' . (int) $edit['project']['id'])) ?>">Annuler</a>
+            </div>
+        </div>
+    </form>
+<?php return; endif; ?>
 <form method="post" action="<?= e(url($editing ? '/projects/' . (int) $edit['project']['id'] : '/projects')) ?>" class="card kb-narrow">
     <div class="card-body">
         <?= csrf_field() ?>

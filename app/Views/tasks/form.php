@@ -58,7 +58,7 @@ $watchers = array_map('intval', (array) ($v['watchers'] ?? []));
                 </select>
             </div>
         </div>
-        <?php if ($projects !== []): ?>
+        <?php if ($projects !== [] && $canReassign): // rattacher à un projet : créateur et chef de projet ?>
             <div class="row g-3 mb-3">
                 <div class="col-sm-6">
                     <label class="form-label" for="project">Projet <span class="text-secondary">(facultatif)</span></label>

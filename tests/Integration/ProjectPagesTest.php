@@ -30,6 +30,14 @@ final class ProjectPagesTest extends IntegrationTestCase
         $ms = (int) $this->app->db()->value('SELECT id FROM project_milestones WHERE project_id = ?', [$id]);
         $this->assertStringContainsString('Fondations', $this->get("/projects/$id", ['tab' => 'milestones'])->body);
 
+        // Projet confié à un autre chef : le créateur n'a que le changement de chef.
+        $this->post('/projects', ['name' => 'Délégué', 'status' => 'active', 'lead' => (string) $ann, 'members' => []]);
+        $delegated = (int) $this->app->db()->value('SELECT MAX(id) FROM projects');
+        $this->assertStringContainsString('Changer de chef de projet', $this->get("/projects/$delegated")->body);
+        $form = $this->get("/projects/$delegated/edit")->body;
+        $this->assertStringContainsString('vous pouvez en changer le chef', $form);
+        $this->assertStringNotContainsString('name="members[]"', $form);
+
         // Tâche créée depuis le projet : retour sur l'onglet Tâches ; elle apparaît avec l'avancement.
         $this->assertStringContainsString('name="milestone"', $this->get('/tasks/new', ['project' => (string) $id, 'return' => 'project'])->body);
         $r = $this->post('/tasks', ['title' => 'Couler les semelles', 'assignee' => (string) $ann, 'due' => '', 'priority' => 'normal', 'project' => (string) $id,

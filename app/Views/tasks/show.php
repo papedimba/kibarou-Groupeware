@@ -1,7 +1,7 @@
 <?php
 /**
  * @var array<string,mixed> $task @var list<array<string,mixed>> $watchers @var list<array<string,mixed>> $comments @var list<array<string,mixed>> $history
- * @var bool $canEdit @var bool $isCreator @var string $today @var array<string,string> $errors @var array<string,mixed> $old
+ * @var bool $canEdit @var bool $isCreator @var bool $canComment @var string $today @var array<string,string> $errors @var array<string,mixed> $old
  */
 use App\Modules\Tasks\TaskService;
 
@@ -80,6 +80,9 @@ $value = static fn (string $field, ?string $v): string => match ($field) {
                         </li>
                     <?php endforeach; ?>
                 </ol>
+                <?php if (!$canComment): ?>
+                    <p class="text-secondary mt-3 mb-0">Vous consultez ce projet en lecture seule.</p>
+                <?php else: ?>
                 <form method="post" action="<?= e(url("/tasks/$id/comments")) ?>" enctype="multipart/form-data" id="comment" class="mt-3">
                     <?= csrf_field() ?>
                     <label class="form-label" for="body">Ajouter un commentaire</label>
@@ -90,6 +93,7 @@ $value = static fn (string $field, ?string $v): string => match ($field) {
                     <?= field_error($errors, 'files') ?>
                     <button class="btn btn-primary mt-3" type="submit"><i data-lucide="send" aria-hidden="true"></i> Publier</button>
                 </form>
+                <?php endif; ?>
             </div>
         </section>
     </div>

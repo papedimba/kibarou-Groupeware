@@ -2,7 +2,7 @@
 /**
  * @var array<string,mixed> $project @var array{total:int,done:int,percent:?int} $progress @var list<array<string,mixed>> $members
  * @var list<array<string,mixed>> $milestones @var int $overdueTasks @var list<array<string,mixed>> $history
- * @var bool $canManage @var bool $isMember @var string $today @var string $tab @var array<string,string> $tabs
+ * @var bool $canManage @var bool $canChangeLead @var bool $isMember @var string $today @var string $tab @var array<string,string> $tabs
  * @var array<string,string> $errors @var array<string,mixed> $old
  */
 use App\Modules\Projects\ProjectService;
@@ -31,9 +31,10 @@ $historyValue = static fn (string $field, ?string $v): string => match ($field) 
     </div>
     <div class="d-flex flex-wrap gap-2">
         <?php if ($isMember && $open): ?><a class="btn btn-primary" href="<?= e(url("/tasks/new?project=$id&return=project")) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouvelle tâche</a><?php endif; ?>
+        <?php if (!$canManage && $canChangeLead): ?><a class="btn btn-outline-primary" href="<?= e(url("/projects/$id/edit")) ?>">Changer de chef de projet</a><?php endif; ?>
         <?php if ($canManage): ?>
             <a class="btn btn-outline-primary" href="<?= e(url("/projects/$id/edit")) ?>"><i data-lucide="pencil" aria-hidden="true"></i> Modifier</a>
-            <form method="post" action="<?= e(url("/projects/$id/delete")) ?>" data-confirm="Supprimer ce projet ? Il disparaîtra pour tous ses membres (ses tâches terminées restent consultables)." data-confirm-action="Supprimer">
+            <form method="post" action="<?= e(url("/projects/$id/delete")) ?>" data-confirm="Supprimer ce projet ? Il disparaîtra pour tous ses membres ; ses tâches terminées restent visibles de leurs intéressés, sans projet." data-confirm-action="Supprimer">
                 <?= csrf_field() ?><button class="btn btn-outline-danger" type="submit"><i data-lucide="trash-2" aria-hidden="true"></i> Supprimer</button>
             </form>
         <?php endif; ?>

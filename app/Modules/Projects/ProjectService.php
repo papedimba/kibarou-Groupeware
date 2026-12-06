@@ -52,7 +52,7 @@ final class ProjectService
             $id = $this->db->insert('projects', $this->columns($data) + ['created_by' => $me, 'done_at' => $data['status'] === 'done' ? now_utc() : null,
                 'created_at' => now_utc(), 'updated_at' => now_utc()]);
             $this->history($id, $me, 'created', null, null);
-            foreach (array_unique([$data['lead_id'], ...$data['members']]) as $uid) {
+            foreach (array_unique([$data['lead_id'], $me, ...$data['members']]) as $uid) { // le créateur reste membre (il peut changer de chef)
                 $this->db->insert('project_members', ['project_id' => $id, 'user_id' => $uid, 'added_by' => $me, 'added_at' => now_utc()]);
             }
             return $id;
@@ -68,7 +68,15 @@ final class ProjectService
     public function update(array $actor, int $id, array $input): void
     {
         $me = (int) $actor['id'];
-        $project = $this->requireManageable($actor, $id);
+        $project = $this->visible($me, $id) ?? throw new HttpException(404);
+        if (!$this->canChangeLead($actor, $project)) {
+            throw new HttpException(403, 'Seul le chef de projet gère le projet.');
+        }
+        if (!$this->canManage($actor, $project)) { // créateur : seulement changer de chef de projet
+            $input = ['name' => $project['name'], 'code' => $project['code'], 'description' => $project['description'], 'client' => $project['client'],
+                'location' => $project['location'], 'status' => $project['status'], 'start' => $project['start_date'], 'end' => $project['end_date'],
+                'members' => $this->memberIds($id), 'lead' => $input['lead'] ?? $project['lead_id']];
+        }
         $data = $this->validate($input, $id);
         if ($data['lead_id'] !== (int) $project['lead_id'] && !$this->canChangeLead($actor, $project)) {
             throw new HttpException(403, 'Seuls le créateur du projet, son chef et un administrateur changent de chef de projet.');
@@ -116,7 +124,11 @@ final class ProjectService
         if ($open > 0) {
             throw new ValidationException(['project' => "Ce projet a encore $open tâche(s) ouverte(s) : terminez-les ou supprimez-les d'abord."]);
         }
-        $this->db->update('projects', ['deleted_at' => now_utc()], ['id' => $id]);
+        $this->db->transaction(function () use ($id) {
+            // Les tâches (toutes terminées) quittent le projet : elles restent visibles de leurs seuls intéressés.
+            $this->db->run('UPDATE tasks SET project_id = NULL, milestone_id = NULL WHERE project_id = ?', [$id]);
+            $this->db->update('projects', ['deleted_at' => now_utc()], ['id' => $id]);
+        });
         $this->audit->log((int) $actor['id'], 'project.deleted', 'project', $id, ['name' => $project['name']]);
     }
 

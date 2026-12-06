@@ -56,9 +56,10 @@ const noHScroll = p => p.evaluate(() => document.documentElement.scrollWidth <= 
   await page.fill('#title', 'Coffrer les semelles ' + stamp);
   const demo = await page.locator('#assignee option', { hasText: 'Diallo' }).first().getAttribute('value');
   await page.selectOption('#assignee', demo);
-  await page.selectOption('#milestone', { label: await page.locator('#milestone option', { hasText: 'Fondations coulées' }).first().innerText() });
+  await page.selectOption('#milestone', await page.locator('#milestone optgroup[label*="' + name + '"] option').first().getAttribute('value'));
   await page.click('button:has-text("Créer la tâche")');
-  await page.waitForSelector('text=Tâche créée.');
+  await page.waitForLoadState();
+  assert.ok(page.url().includes('tab=tasks'), 'tâche créée : ' + page.url() + ' ' + (await page.locator('.invalid-feedback, .alert').allInnerTexts()).join(' | '));
   assert.ok(page.url().includes('tab=tasks'), 'retour sur les tâches du projet');
   assert.ok(await page.locator('.kb-task', { hasText: 'Coffrer les semelles ' + stamp }).count() === 1);
   if (shots) await page.screenshot({ path: shots + '/project-tasks.png', fullPage: true });

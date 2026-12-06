@@ -66,7 +66,7 @@ final class ProjectController extends Controller
     public function editForm(Request $request): Response
     {
         $data = $this->app->projects()->show($this->user(), $this->id($request));
-        if (!$data['canManage']) {
+        if (!$data['canChangeLead']) {
             throw new HttpException(403, 'Seul le chef de projet modifie le projet.');
         }
         $p = $data['project'];

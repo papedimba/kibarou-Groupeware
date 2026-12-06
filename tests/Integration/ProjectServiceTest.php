@@ -158,6 +158,39 @@ final class ProjectServiceTest extends IntegrationTestCase
         $this->assertSame([['title' => 'Jalon demain : Réception (Pont de Sotuba)']], $this->notifs($this->chef, 'project.milestone_due'));
     }
 
+    public function testReviewFixes(): void
+    {
+        // Créateur qui n'est pas chef : il reste membre et peut changer de chef (seulement cela).
+        $id = $this->app->projects()->create($this->u($this->chef), ['name' => 'Délégué', 'status' => 'active', 'lead' => (string) $this->ann, 'members' => []]);
+        $show = $this->app->projects()->show($this->u($this->chef), $id);
+        $this->assertTrue($show['canChangeLead']);
+        $this->assertFalse($show['canManage']);
+        $this->app->projects()->update($this->u($this->chef), $id, ['name' => 'Renommé', 'status' => 'done', 'lead' => (string) $this->bob]);
+        $p = $this->app->db()->fetch('SELECT name, status, lead_id FROM projects WHERE id = ?', [$id]);
+        $this->assertSame(['Délégué', 'active', $this->bob], [$p['name'], $p['status'], (int) $p['lead_id']], 'seul le chef change');
+        $this->assertStatus(403, fn () => $this->app->projects()->addMilestone($this->u($this->chef), $id, ['title' => 'J', 'due' => '2027-01-10']));
+
+        // Direction (lecture seule) : voit la tâche d'un projet mais ne la commente pas ; « Terminées » reste personnel.
+        $t = $this->task($this->bob, $this->bob, $id);
+        $this->assertFalse($this->app->tasks()->show($this->u($this->dir), $t)['canComment']);
+        $this->assertStatus(403, fn () => $this->app->tasks()->comment($this->u($this->dir), $t, 'Vu', []));
+        $this->app->tasks()->setStatus($this->u($this->bob), $t, 'done');
+        $this->assertSame([], $this->app->tasks()->list($this->dir, 'done'));
+        $this->assertSame([], $this->app->tasks()->list($this->ann, 'done'), 'membre : pas les tâches terminées des autres');
+
+        // Le responsable (non créateur) ne rattache pas la tâche d'un autre à un projet.
+        $private = $this->app->tasks()->create($this->u($this->out), ['title' => 'Privée', 'description' => 'Confidentiel', 'assignee' => (string) $this->bob,
+            'due' => '', 'priority' => 'normal', 'watchers' => []]);
+        $this->assertStatus(403, fn () => $this->app->tasks()->update($this->u($this->bob), $private, ['title' => 'Privée', 'description' => 'Confidentiel',
+            'due' => '', 'priority' => 'normal', 'watchers' => [], 'project' => (string) $id, 'milestone' => '']));
+
+        // Projet supprimé : ses tâches (terminées) quittent le projet et ne sont plus visibles par ses membres.
+        $this->app->projects()->delete($this->u($this->bob), $id);
+        $this->assertNull($this->app->db()->value('SELECT project_id FROM tasks WHERE id = ?', [$t]));
+        $this->assertStatus(404, fn () => $this->app->tasks()->show($this->u($this->ann), $t));
+        $this->assertSame($t, (int) $this->app->tasks()->show($this->u($this->bob), $t)['task']['id']);
+    }
+
     private function expectValidation(string $key, callable $fn): void
     {
         try {

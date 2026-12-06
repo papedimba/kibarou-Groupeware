@@ -92,6 +92,7 @@ final class TaskService
             'canEdit' => $this->canEdit($task, $me),
             'isCreator' => (int) $task['created_by'] === $me,
             'canReassign' => $this->canReassign($task, $me),
+            'canComment' => (int) $task['can_comment'] === 1,
         ];
     }
 
@@ -106,6 +107,9 @@ final class TaskService
         }
         $assignee = $data['assignee_id'] ?? (int) $task['assignee_id'];
         $current = $task['project_id'] !== null ? (int) $task['project_id'] : null;
+        if (array_key_exists('project', $input) && (int) $input['project'] !== (int) $current && !$this->canReassign($task, $me)) {
+            throw new HttpException(403, 'Seuls le créateur de la tâche et le chef de projet la rattachent à un projet.');
+        }
         [$projectId, $milestoneId] = array_key_exists('project', $input)
             ? $this->projects->checkAttachment($me, (int) $input['project'], (int) ($input['milestone'] ?? 0), $current)
             : [$current, $task['milestone_id'] !== null ? (int) $task['milestone_id'] : null];
@@ -181,6 +185,9 @@ final class TaskService
     {
         $me = (int) $actor['id'];
         $task = $this->visible($me, $id) ?? throw new HttpException(404);
+        if ((int) $task['can_comment'] !== 1) {
+            throw new HttpException(403, 'Vous consultez ce projet en lecture seule.');
+        }
         $body = trim($body);
         $files = array_values(array_filter($files, static fn ($f) => ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE));
         if ($body === '' && $files === []) {
@@ -242,7 +249,7 @@ final class TaskService
      */
     public function list(int $userId, string $tab, bool $meetingOnly = false, ?int $projectId = null): array
     {
-        [$visible, $visibleParams] = $this->visibility($userId);
+        [$visible, $visibleParams] = $this->visibility($userId, false); // « Terminées » : mes tâches, pas celles de tous mes projets
         [$where, $params] = match ($tab) {
             'delegated' => ['t.created_by = ? AND t.assignee_id <> ?', [$userId, $userId]],
             'team' => ['t.assignee_id <> ? AND (a.manager_id = ? OR d.manager_user_id = ?)', [$userId, $userId, $userId]],
@@ -395,25 +402,33 @@ final class TaskService
     private function visible(int $userId, int $id): ?array
     {
         [$sql, $params] = $this->visibility($userId);
+        [$related, $relatedParams] = $this->visibility($userId, true, false);
         return $this->db->fetch(
-            "SELECT t.*, CONCAT(a.first_name, ' ', a.last_name) AS assignee_name, CONCAT(c.first_name, ' ', c.last_name) AS creator_name,
+            "SELECT t.*, $related AS can_comment, CONCAT(a.first_name, ' ', a.last_name) AS assignee_name, CONCAT(c.first_name, ' ', c.last_name) AS creator_name,
                     e.title AS event_title, (SELECT 1 FROM event_participants p WHERE p.event_id = t.event_id AND p.user_id = ?) AS can_open_event,
                     pr.name AS project_name, pr.code AS project_code, pr.lead_id AS project_lead_id, ms.title AS milestone_title
              FROM tasks t JOIN users a ON a.id = t.assignee_id LEFT JOIN departments d ON d.id = a.department_id
              LEFT JOIN users c ON c.id = t.created_by LEFT JOIN events e ON e.id = t.event_id
              LEFT JOIN projects pr ON pr.id = t.project_id LEFT JOIN project_milestones ms ON ms.id = t.milestone_id
              WHERE t.id = ? AND t.deleted_at IS NULL AND " . $sql,
-            [$userId, $id, ...$params],
+            [...$relatedParams, $userId, $id, ...$params],
         );
     }
 
     /** Condition de lecture et ses paramètres. Suppose `t`, `a` (responsable) et `d` (son service). @return array{0:string,1:list<int>} */
-    private function visibility(int $userId): array
+    private function visibility(int $userId, bool $projects = true, bool $viewAll = true): array
     {
-        return ['(t.created_by = ? OR t.assignee_id = ? OR EXISTS (SELECT 1 FROM task_watchers w WHERE w.task_id = t.id AND w.user_id = ?)
-                 OR a.manager_id = ? OR d.manager_user_id = ?
-                 OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = ?)'
-                 . ($this->projects->viewsAll($userId) ? ' OR t.project_id IS NOT NULL' : '') . ')', array_fill(0, 6, $userId)];
+        $sql = '(t.created_by = ? OR t.assignee_id = ? OR EXISTS (SELECT 1 FROM task_watchers w WHERE w.task_id = t.id AND w.user_id = ?)
+                 OR a.manager_id = ? OR d.manager_user_id = ?';
+        $params = array_fill(0, 5, $userId);
+        if ($projects) { // membres du projet de la tâche
+            $sql .= ' OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = ?)';
+            $params[] = $userId;
+            if ($viewAll && $this->projects->viewsAll($userId)) { // lecture seule, ne permet pas de commenter
+                $sql .= ' OR t.project_id IS NOT NULL';
+            }
+        }
+        return [$sql . ')', $params];
     }
 
     /** @return array<string,mixed> */
