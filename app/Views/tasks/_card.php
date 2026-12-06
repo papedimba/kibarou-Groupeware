@@ -3,7 +3,7 @@
 use App\Modules\Tasks\TaskService;
 
 $id = (int) $t['id'];
-$editable = (int) $t['assignee_id'] === $me || (int) $t['created_by'] === $me;
+$editable = (int) $t['assignee_id'] === $me || (int) $t['created_by'] === $me || (int) ($t['project_lead_id'] ?? 0) === $me;
 $done = $t['status'] === 'done';
 ?>
 <li class="kb-task<?= $done ? ' kb-task-done' : '' ?>" data-task-id="<?= $id ?>"<?= $editable && $board ? ' data-task-editable' : '' ?>>
@@ -18,6 +18,7 @@ $done = $t['status'] === 'done';
             <?php endif; ?>
             <?php if ($t['priority'] !== 'normal'): ?><span class="kb-badge <?= $t['priority'] === 'urgent' ? 'kb-badge-warn' : 'kb-badge-info' ?>"><?= e(TaskService::PRIORITIES[$t['priority']]) ?></span><?php endif; ?>
             <?php if (!$board): ?><span class="kb-badge kb-badge-muted"><?= e(TaskService::STATUSES[$t['status']]) ?></span><?php endif; ?>
+            <?php if (!empty($t['project_name']) && empty($hideProject)): ?><span class="kb-task-project" title="Projet"><i data-lucide="folder-kanban" aria-hidden="true"></i> <?= e($t['project_code'] ?: $t['project_name']) ?></span><?php endif; ?>
             <?php if ($t['source'] === 'meeting'): ?><span title="Issue d'une réunion"><i data-lucide="clipboard-list" aria-hidden="true"></i><span class="visually-hidden">Issue d'une réunion</span></span><?php endif; ?>
             <?php if ((int) $t['comment_count'] > 0): ?><span><i data-lucide="message-square" aria-hidden="true"></i> <?= (int) $t['comment_count'] ?><span class="visually-hidden"> commentaire(s)</span></span><?php endif; ?>
         </span>

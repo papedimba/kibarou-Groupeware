@@ -43,7 +43,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
                 <a href="<?= e(url('/chat')) ?>"<?= str_starts_with($currentPath, '/chat') ? ' class="active" aria-current="page"' : '' ?>><i data-lucide="message-square" aria-hidden="true"></i>Messagerie<?php $chatUnread ??= 0; ?><span class="kb-nav-badge" data-chat-badge<?= $chatUnread > 0 ? '' : ' hidden' ?>><?= $chatUnread > 99 ? '99+' : (int) $chatUnread ?></span><span class="visually-hidden" data-chat-badge-label><?= $chatUnread > 0 ? ', ' . (int) $chatUnread . ' non lu' . ($chatUnread > 1 ? 's' : '') : '' ?></span></a>
             <?php endif; ?>
             <?php if (can('calendar.use')): ?><?= $nav('/calendar', 'calendar-days', 'Calendrier') ?><?= $nav('/meetings', 'clipboard-list', 'Réunions') ?><?php endif; ?>
-            <?php if (can('tasks.use')): ?><?= $nav('/tasks', 'list-checks', 'Tâches') ?><?php endif; ?>
+            <?php if (can('tasks.use')): ?><?= $nav('/tasks', 'list-checks', 'Tâches') ?><?= $nav('/projects', 'folder-kanban', 'Projets') ?><?php endif; ?>
             <?php if (can('directory.view')): ?><?= $nav('/directory', 'contact', 'Annuaire') ?><?php endif; ?>
             <?= $nav('/profile', 'user', 'Mon profil') ?>
             <?php if (can('admin.access')): ?>
@@ -135,6 +135,6 @@ $nav = static function (string $path, string $icon, string $label) use ($current
 <script src="<?= e(asset('vendor/lucide/lucide.min.js')) ?>"></script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
 <?php if (str_starts_with($currentPath, '/chat')): ?><script src="<?= e(asset('js/chat-attachments.js')) ?>"></script><script src="<?= e(asset('js/chat.js')) ?>"></script><?php endif; ?>
-<?php if ($currentPath === '/tasks'): ?><script src="<?= e(asset('js/tasks.js')) ?>"></script><?php endif; ?>
+<?php if ($currentPath === '/tasks' || $currentPath === '/projects'): ?><script src="<?= e(asset('js/tasks.js')) ?>"></script><?php endif; ?>
 </body>
 </html>

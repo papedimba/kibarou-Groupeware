@@ -30,16 +30,19 @@ final class TaskController extends Controller
             $session->set('tasks_view', $request->str('view'));
         }
         $meetingOnly = $request->str('source') === 'meeting';
+        $projects = $this->app->projects()->choicesFor($me);
+        $projectId = in_array($request->int('project'), array_map('intval', array_column($projects, 'id')), true) ? $request->int('project') : null;
         return $this->view('tasks/index', [
-            'currentPath' => '/tasks', 'tabs' => $tabs, 'tab' => $tab, 'meetingOnly' => $meetingOnly,
+            'currentPath' => '/tasks', 'tabs' => $tabs, 'tab' => $tab, 'meetingOnly' => $meetingOnly, 'projects' => $projects, 'projectId' => $projectId,
             'mode' => $tab === 'done' ? 'list' : (string) $session->get('tasks_view', 'list'),
-            'tasks' => $svc->list($me, $tab, $meetingOnly), 'today' => $this->today(),
+            'tasks' => $svc->list($me, $tab, $meetingOnly, $projectId), 'today' => $this->today(),
         ]);
     }
 
     public function newForm(Request $request): Response
     {
-        return $this->form(null, ['assignee' => (string) $this->user()['id'], 'priority' => 'normal', 'watchers' => []]);
+        return $this->form(null, ['assignee' => (string) $this->user()['id'], 'priority' => 'normal', 'watchers' => [],
+            'project' => (string) $request->int('project'), 'milestone' => (string) $request->int('milestone'), 'return' => $request->str('return') === 'project' ? 'project' : '']);
     }
 
     public function create(Request $request): Response
@@ -48,6 +51,9 @@ final class TaskController extends Controller
             $id = $this->app->tasks()->create($this->user(), $request->post);
         } catch (ValidationException $e) {
             return $this->back('/tasks/new', $e->errors, $request->post);
+        }
+        if ($request->str('return') === 'project' && $request->int('project') > 0) { // créée depuis la page du projet : on y revient
+            return $this->redirect('/projects/' . $request->int('project') . '?tab=tasks', 'Tâche créée.');
         }
         return $this->redirect('/tasks/' . $id, 'Tâche créée.');
     }
@@ -66,7 +72,8 @@ final class TaskController extends Controller
         }
         $t = $data['task'];
         return $this->form($data, ['title' => $t['title'], 'description' => $t['description'], 'assignee' => (string) $t['assignee_id'],
-            'due' => (string) $t['due_date'], 'priority' => $t['priority'], 'watchers' => array_column($data['watchers'], 'id')]);
+            'due' => (string) $t['due_date'], 'priority' => $t['priority'], 'watchers' => array_column($data['watchers'], 'id'),
+            'project' => (string) $t['project_id'], 'milestone' => (string) $t['milestone_id']]);
     }
 
     public function update(Request $request): Response
@@ -90,7 +97,8 @@ final class TaskController extends Controller
             return Response::json(['ok' => true]);
         }
         $back = $request->str('back');
-        $target = $back === '/' || (str_starts_with($back, '/tasks') && !str_contains($back, '//')) ? $back : '/tasks/' . $id; // retour interne seulement
+        $internal = $back === '/' || ((str_starts_with($back, '/tasks') || str_starts_with($back, '/projects/')) && !str_contains($back, '//'));
+        $target = $internal ? $back : '/tasks/' . $id; // retour interne seulement
         return $this->redirect($target, 'Tâche : ' . mb_strtolower(TaskService::STATUSES[$status]) . '.');
     }
 
@@ -161,10 +169,22 @@ final class TaskController extends Controller
     private function form(?array $data, array $values): Response
     {
         return $this->view('tasks/form', [
-            'currentPath' => '/tasks', 'edit' => $data, 'values' => $values,
+            'currentPath' => '/tasks', 'edit' => $data, 'values' => $values, 'projects' => $this->projectChoices($data),
             'people' => (new UserRepository($this->app->db()))->options(),
             'priorities' => TaskService::PRIORITIES,
         ]);
+    }
+
+    /** Mes projets ouverts, plus le projet actuel de la tâche s'il n'y figure pas. @return list<array<string,mixed>> */
+    private function projectChoices(?array $data): array
+    {
+        $projects = $this->app->projects()->choicesFor((int) $this->user()['id']);
+        $current = $data['task']['project_id'] ?? null;
+        if ($current !== null && !in_array((int) $current, array_map('intval', array_column($projects, 'id')), true)) {
+            $projects[] = ['id' => $current, 'name' => $data['task']['project_name'], 'code' => $data['task']['project_code'],
+                'milestones' => $this->app->db()->fetchAll('SELECT id, title, due_date FROM project_milestones WHERE project_id = ? ORDER BY due_date, id', [$current])];
+        }
+        return $projects;
     }
 
     private function today(): string

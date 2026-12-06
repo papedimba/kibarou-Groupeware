@@ -9,7 +9,7 @@ $id = (int) $task['id'];
 $this->layout('layouts/app', ['title' => $task['title'], 'breadcrumbs' => [['Tâches', '/tasks'], [$task['title'], null]]]);
 $overdue = $task['status'] !== 'done' && $task['due_date'] !== null && $task['due_date'] < $today;
 $date = static fn (?string $d): string => $d ? date('d/m/Y', strtotime($d)) : 'aucune';
-$fieldLabels = ['created' => 'a créé la tâche', 'status' => 'état', 'assignee' => 'responsable', 'due' => 'échéance', 'priority' => 'priorité', 'title' => 'titre', 'meeting' => ''];
+$fieldLabels = ['created' => 'a créé la tâche', 'status' => 'état', 'assignee' => 'responsable', 'due' => 'échéance', 'priority' => 'priorité', 'title' => 'titre', 'meeting' => '', 'project' => 'projet'];
 $value = static fn (string $field, ?string $v): string => match ($field) {
     'status' => TaskService::STATUSES[$v] ?? (string) $v,
     'priority' => TaskService::PRIORITIES[$v] ?? (string) $v,
@@ -101,6 +101,10 @@ $value = static fn (string $field, ?string $v): string => match ($field) {
                 <dt>Responsable</dt><dd><?= e($task['assignee_name']) ?></dd>
                 <dt>Échéance</dt><dd class="<?= $overdue ? 'text-alert fw-semibold' : '' ?>"><?= e($date($task['due_date'])) ?><?= $overdue ? ' · en retard' : '' ?></dd>
                 <dt>Créée par</dt><dd><?= e($task['creator_name'] ?? 'Ancien collaborateur') ?>, <?= e(relative_time((string) $task['created_at'])) ?></dd>
+                <?php if ($task['project_id'] !== null): ?>
+                    <dt>Projet</dt>
+                    <dd><a href="<?= e(url('/projects/' . (int) $task['project_id'])) ?>"><?= e(($task['project_code'] ? $task['project_code'] . ' · ' : '') . $task['project_name']) ?></a><?= $task['milestone_title'] ? ' · jalon « ' . e($task['milestone_title']) . ' »' : '' ?></dd>
+                <?php endif; ?>
                 <?php if ($task['event_id'] !== null): ?>
                     <dt>Origine</dt>
                     <dd>Réunion : <?php if ((int) $task['can_open_event'] === 1): ?><a href="<?= e(url('/meetings/' . (int) $task['event_id'])) ?>"><?= e($task['event_title']) ?></a><?php else: ?><?= e($task['event_title'] ?? '—') ?><?php endif; ?></dd>

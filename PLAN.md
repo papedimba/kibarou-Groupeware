@@ -48,7 +48,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 5a. Calendrier | Agenda personnel (semaine, mois, liste), invitations et réponses, rappels, séries, disponibilités, export et abonnement iCalendar | ✅ |
 | 5b. Réunions | Convocations, ordre du jour, comptes rendus, décisions, actions (reliées aux tâches au lot 6) | ✅ |
 | 6a. Tâches | Tâches, Kanban, commentaires, pièces jointes, historique ; actions de réunion devenues tâches | ✅ |
-| 6b. Projets | Projets, membres, jalons, progression ; tâches rattachées | ⏳ |
+| 6b. Projets | Projets, membres, jalons, avancement ; tâches rattachées | ✅ |
 | 7. Documents | Dossiers, versions, permissions, corbeille, téléchargement sécurisé, recherche | ⏳ |
 | 8. Annonces | Ciblage par service, publication différée, expiration, accusés de lecture | ⏳ |
 | 9. Workflows | Définitions configurables (étapes, validateurs), demandes, historique ; modèles congé, matériel, véhicule, informatique | ⏳ |
@@ -147,3 +147,9 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Choix : pas d'ordre manuel dans une colonne (tri par échéance puis priorité) ; bascule Liste/Kanban mémorisée pour la session.
 - Relecture finale indépendante : 3 points importants (rediffusion bloquée après suppression d'une tâche issue de réunion ; compte rendu rouvert non enregistrable si la tâche a été confiée hors des participants ; conversion des actions de plus de 200 caractères) et 4 mineurs (titre long d'action tronqué, motif de refus d'une pièce jointe non affiché, état inconnu en erreur 500, fichiers orphelins si l'enregistrement échoue) ; tous corrigés, avec tests.
 - Tests : 302 PHPUnit ; parcours Playwright `tests/e2e/tasks.js` (création, glisser-déposer, menu, commentaire avec photo sur téléphone, terminer, historique) et `meetings.js` adapté.
+
+### Lot 6b — Projets — 06/12/2026
+- Conception : `docs/superpowers/specs/2026-12-06-projets-6b-design.md` (approuvée avec les 4 choix proposés : création par administrateur, directeur et chef de service ; lecture par les membres, plus direction et administration via `projects.view_all` ; un membre voit toutes les tâches du projet, le chef de projet les modifie toutes ; un responsable non membre devient membre) ; plan : `docs/superpowers/plans/2026-12-06-lot6b-projets.md`.
+- Livré (migration 0014) : projets (code, client, lieu, dates, état, chef, membres), jalons (atteint, rappel au chef la veille à 7 h par `cron:run`), avancement calculé (projet et jalon), journal du projet ; onglets Vue d'ensemble / Tâches (liste et Kanban, filtres responsable et jalon) / Jalons ; champs Projet et Jalon des tâches, filtre Projet du menu Tâches, nom du projet sur les cartes.
+- Choix : un jalon est marqué atteint par le chef de projet (pas automatiquement) ; suppression d'un projet seulement sans tâche ouverte.
+- Tests : 307 PHPUnit ; parcours Playwright `tests/e2e/projects.js` (ordinateur et téléphone).

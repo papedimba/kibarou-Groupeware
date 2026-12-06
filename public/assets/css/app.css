@@ -729,3 +729,41 @@ button.kb-msg-seen { min-height: 44px; margin: -.6rem 0; padding: 0 .25rem; text
     .kb-task-move-label { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .kb-board-col { transition: none; } }
+
+/* --- Projets (lot 6b) --- */
+.kb-task-filter { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.kb-task-filter .form-select { width: auto; min-width: 12rem; max-width: 100%; min-height: 44px; }
+.kb-task-filter .btn { min-height: 44px; }
+.kb-task-project { display: inline-flex; align-items: center; gap: .2rem; font-weight: 600; color: var(--kb-night); }
+.kb-projects { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; }
+.kb-project { position: relative; }
+.kb-project-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+.kb-project-name { font-weight: 700; font-size: 1.05rem; color: var(--kb-text); text-decoration: none; overflow-wrap: break-word; min-width: 0; }
+.kb-project-name::after { content: ""; position: absolute; inset: 0; }
+.kb-project-name:hover { text-decoration: underline; }
+.kb-project-code { font-size: .8em; font-weight: 700; color: var(--kb-blue); background: var(--kb-blue-soft); border-radius: 6px; padding: .05rem .4rem; vertical-align: .1em; }
+.kb-project-meta { color: var(--kb-gray-500); font-size: .875rem; margin: .35rem 0 .6rem; }
+.kb-progress { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .6rem; }
+.kb-progress progress { width: 100%; height: .6rem; appearance: none; border: 0; border-radius: 999px; background: var(--kb-gray-200); overflow: hidden; }
+.kb-progress progress::-webkit-progress-bar { background: var(--kb-gray-200); border-radius: 999px; }
+.kb-progress progress::-webkit-progress-value { background: var(--kb-blue); border-radius: 999px; }
+.kb-progress progress::-moz-progress-bar { background: var(--kb-blue); border-radius: 999px; }
+.kb-progress-label { font-size: .875rem; margin: 0; }
+.kb-milestones { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid var(--kb-gray-200); border-radius: 12px; }
+.kb-milestones-compact { border: 0; border-radius: 0 0 12px 12px; }
+.kb-milestone { position: relative; display: flex; align-items: center; gap: .5rem; padding: .6rem 1rem; flex-wrap: wrap; }
+.kb-milestone + .kb-milestone { border-top: 1px solid var(--kb-gray-200); }
+.kb-milestones-compact .kb-milestone { justify-content: space-between; }
+.kb-milestone-body { flex: 1; min-width: 12rem; display: flex; flex-direction: column; gap: .15rem; }
+.kb-milestone-title { font-weight: 600; overflow-wrap: break-word; }
+.kb-milestone-done .kb-milestone-title { text-decoration: line-through; color: var(--kb-gray-500); }
+.kb-milestone .btn { min-height: 44px; display: inline-flex; align-items: center; gap: .3rem; }
+.kb-milestone-edit summary { list-style: none; min-width: 44px; justify-content: center; }
+.kb-milestone-edit summary::-webkit-details-marker { display: none; }
+.kb-milestone-edit-panel { position: absolute; right: .5rem; top: 100%; z-index: 5; width: min(20rem, calc(100vw - 2rem)); padding: .75rem; background: #fff; border: 1px solid var(--kb-gray-200); border-radius: 10px; box-shadow: 0 8px 24px rgba(15, 31, 61, .12); }
+.kb-milestone-edit-panel .form-control { min-height: 44px; }
+.kb-project-members { list-style: none; padding: 1rem; }
+.kb-project-members li { display: flex; align-items: center; gap: .6rem; }
+.kb-project-members li + li { margin-top: .6rem; }
+.kb-project-member { display: flex; flex-direction: column; min-width: 0; }
+.kb-project-member a { min-height: 24px; overflow-wrap: break-word; }

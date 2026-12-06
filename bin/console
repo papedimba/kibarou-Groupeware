@@ -79,6 +79,7 @@ try {
             $cleaned['chat_departments'] = $app->channels()->syncDepartments();
             $cleaned['reminders'] = (new \App\Modules\Calendar\ReminderService($app->db(), $app->notifier(), (string) $app->config('app.timezone')))->run(new DateTimeImmutable('now', new DateTimeZone('UTC')));
             $cleaned['task_due'] = $app->tasks()->sendDueReminders(new DateTimeImmutable('now', new DateTimeZone('UTC')));
+            $cleaned['milestone_due'] = $app->projects()->sendMilestoneReminders(new DateTimeImmutable('now', new DateTimeZone('UTC')));
             try {
                 $cleaned['push_sent'] = $app->push()->flush();
             } catch (Throwable $e) {

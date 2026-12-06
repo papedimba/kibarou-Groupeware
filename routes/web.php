@@ -18,6 +18,7 @@ use App\Modules\Install\InstallController;
 use App\Modules\Notifications\NotificationsController;
 use App\Modules\Organization\OrganizationController;
 use App\Modules\Roles\RolesController;
+use App\Modules\Projects\ProjectController;
 use App\Modules\Tasks\TaskController;
 use App\Modules\Users\ProfileController;
 use App\Modules\Users\UsersController;
@@ -115,6 +116,18 @@ return static function (Router $r): void {
             $r->post('/tasks/{id}/status', [TaskController::class, 'status']);
             $r->post('/tasks/{id}/delete', [TaskController::class, 'delete']);
             $r->post('/tasks/{id}/comments', [TaskController::class, 'comment']);
+
+            $r->get('/projects', [ProjectController::class, 'index']);
+            $r->get('/projects/new', [ProjectController::class, 'newForm']);
+            $r->post('/projects', [ProjectController::class, 'create']);
+            $r->post('/projects/milestones/{id}', [ProjectController::class, 'updateMilestone']);
+            $r->post('/projects/milestones/{id}/reached', [ProjectController::class, 'milestoneReached']);
+            $r->post('/projects/milestones/{id}/delete', [ProjectController::class, 'deleteMilestone']);
+            $r->get('/projects/{id}', [ProjectController::class, 'show']);
+            $r->get('/projects/{id}/edit', [ProjectController::class, 'editForm']);
+            $r->post('/projects/{id}', [ProjectController::class, 'update']);
+            $r->post('/projects/{id}/delete', [ProjectController::class, 'delete']);
+            $r->post('/projects/{id}/milestones', [ProjectController::class, 'addMilestone']);
         });
 
         $r->group(['perm:chat.use'], static function (Router $r) {

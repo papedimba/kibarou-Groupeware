@@ -95,6 +95,13 @@ d'un utilisateur ferme ses sessions, pour que ses nouveaux droits s'appliquent t
 - Rappel le jour de l'échéance, à partir de 7 h, envoyé par `cron:run`. Les notifications ne contiennent jamais la description ni le texte des commentaires.
 - Pièces jointes des commentaires : mêmes formats et contrôles que la messagerie, stockées dans `storage/private/tasks/`.
 
+### Projets (lot 6b)
+- Menu **Projets**. Créent un projet : les rôles qui ont `projects.create` (administrateur, directeur, chef de service). Voient un projet et toutes ses tâches : ses membres (le chef de projet en est un) et les rôles qui ont `projects.view_all` (administrateur, directeur), en lecture.
+- Le chef de projet gère le projet (informations, état, membres, jalons) et modifie toutes ses tâches ; un administrateur aussi. Changer de chef : le créateur, le chef actuel ou un administrateur.
+- Confier une tâche du projet à un non-membre l'ajoute au projet (noté au journal du projet). Un membre qui a des tâches ouvertes ne peut pas être retiré.
+- L'avancement est calculé (tâches terminées / tâches du projet). Rappel au chef de projet la veille d'un jalon non atteint, à partir de 7 h (`cron:run`).
+- Un projet terminé ne reçoit plus de tâche ni de jalon (le rouvrir en changeant son état). Suppression : sans tâche ouverte, notée au journal d'audit.
+
 ### Salons et salons de service (lot 4c)
 - **Salons** (*Messagerie › Salons*) : ouverts à toute l'entreprise, typiquement un par chantier ou par thème. Chacun les rejoint ou les quitte librement et lit tout l'historique en arrivant. Les alertes y sont coupées par défaut ; chacun peut les activer par l'interrupteur « Alertes » d'une conversation.
 - **Créer un salon** : administrateurs, directeurs et chefs de service (permission « Gérer les salons »). **Modifier, archiver, rouvrir** : administrateurs et directeurs sur tous les salons ; un chef de service sur ceux qu'il a créés. Un salon archivé reste lisible (et peut être rejoint) mais n'accepte plus de messages ; il n'est jamais supprimé.
