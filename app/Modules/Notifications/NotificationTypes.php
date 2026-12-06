@@ -30,6 +30,9 @@ final class NotificationTypes
         'project.milestone' => ['label' => 'Jalon de projet atteint', 'email' => 'off', 'browser' => true, 'mandatory' => false],
         'project.milestone_due' => ['label' => 'Jalon à atteindre demain (chef de projet)', 'email' => 'off', 'browser' => true, 'mandatory' => false],
         'document.added' => ['label' => 'Fichier ajouté dans un dossier suivi', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
+        'announcement.published' => ['label' => 'Nouvelle annonce', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
+        'announcement.important' => ['label' => 'Annonce importante à confirmer', 'email' => 'immediate', 'browser' => true, 'mandatory' => true],
+        'announcement.reminder' => ['label' => 'Rappel d\'une annonce non lue', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
         'task.due' => ['label' => 'Tâche à rendre aujourd\'hui', 'email' => 'off', 'browser' => true, 'mandatory' => false],
     ];
 

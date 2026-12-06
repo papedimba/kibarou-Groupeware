@@ -51,6 +51,7 @@ final class AuditLabels
         'meeting.minutes_reopened' => 'Compte rendu rouvert',
         'task.deleted' => 'Tâche supprimée',
         'project.deleted' => 'Projet supprimé',
+        'announcement.withdrawn' => 'Annonce retirée',
         'document.purged' => 'Document supprimé définitivement',
         'calendar.feed_generated' => 'Lien d\'abonnement au calendrier créé',
         'profile.photo_updated' => 'Photo modifiée',

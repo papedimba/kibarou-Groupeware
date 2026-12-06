@@ -11,6 +11,7 @@ use App\Modules\Calendar\EventService;
 use App\Modules\Meetings\MeetingService;
 use App\Modules\Projects\ProjectService;
 use App\Modules\Documents\DocumentService;
+use App\Modules\Announcements\AnnouncementService;
 use App\Modules\Tasks\TaskService;
 use App\Modules\Chat\ChannelService;
 use App\Modules\Chat\ChatAttachmentService;
@@ -169,6 +170,11 @@ final class App
     public function documents(): DocumentService
     {
         return $this->service(DocumentService::class, fn () => new DocumentService($this->db(), $this->audit(), $this->notifier(), $this->rbac(), $this->config['paths']['storage'] . '/private'));
+    }
+
+    public function announcements(): AnnouncementService
+    {
+        return $this->service(AnnouncementService::class, fn () => new AnnouncementService($this->db(), $this->audit(), $this->notifier(), $this->chatAttachments(), $this->rbac(), (string) $this->config['app']['timezone']));
     }
 
     public function channels(): ChannelService
