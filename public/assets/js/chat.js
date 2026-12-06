@@ -77,7 +77,7 @@
     // --- Transport (seul l'interrogation existe en 4a ; un autre transport pourra le remplacer) ---
     var transport = {
         poll: function (from) {
-            return fetch(base + 'api/chat/updates?since=' + from + (cid ? '&open=' + cid : ''), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            return fetch(base + 'api/chat/updates?since=' + from + (cid ? '&open=' + cid + (document.hidden ? '' : '&visible=1') : ''), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
                 .then(function (r) {
                     if (r.status === 401 || r.status === 403) { sessionExpired(); throw new Error('stop'); }
                     return r.ok ? r.json() : null;
@@ -380,6 +380,13 @@
         }, 300);
     }
     document.addEventListener('visibilitychange', function () { if (conv && !document.hidden) { markRead(); } });
+    // Écran verrouillé, autre onglet ou page quittée : les alertes repartent tout de suite (comme WhatsApp).
+    function viewing(on) {
+        if (!conv || !navigator.sendBeacon) { return; }
+        navigator.sendBeacon(base + 'api/chat/conversations/' + cid + '/viewing', new URLSearchParams({ on: on ? '1' : '0', _csrf: csrf }));
+    }
+    document.addEventListener('visibilitychange', function () { viewing(!document.hidden); });
+    window.addEventListener('pagehide', function () { viewing(false); });
 
     // --- Liste des conversations ---
     function updateListItem(ev, unread) {

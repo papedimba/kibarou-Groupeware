@@ -23,6 +23,8 @@ final class ChatService
     private const MAX_MEMBERS = 51;
     private const MAX_FILES_PER_MINUTE = 30;
     public const EDIT_WINDOW_SECONDS = 900;
+    /** Page affichée : interrogation toutes les 3 à 10 s, donc 20 s laissent une marge pour un réseau lent. */
+    public const VIEWING_SECONDS = 20;
     public const REACTIONS = ['👍', '✅', '👀', '🙏', '❤️', '😂'];
 
     public function __construct(
@@ -261,6 +263,15 @@ final class ChatService
         return $row !== null ? ['event_id' => (int) $row['event_id'], 'message_id' => (int) $row['message_id']] : null;
     }
 
+    /** Conversation affichée (true) ou masquée (false) à l'écran de cette personne ; sans effet si elle n'en est pas membre. */
+    public function setViewing(int $userId, int $cid, bool $on): void
+    {
+        $this->db->run(
+            'UPDATE conversation_members SET viewing_at = ' . ($on ? 'UTC_TIMESTAMP()' : 'NULL') . ' WHERE conversation_id = ? AND user_id = ? AND left_at IS NULL',
+            [$cid, $userId],
+        );
+    }
+
     /** Marque lu jusqu'à $eventId (jamais à la baisse) et lit les notifications de cette conversation. @param array<string,mixed> $actor */
     public function markRead(array $actor, int $cid, int $eventId): void
     {
@@ -290,13 +301,14 @@ final class ChatService
         $url = '/chat/' . $cid;
         $title = 'Nouveau message de ' . $actor['first_name'] . ' ' . $actor['last_name']
             . ($membership['type'] !== 'direct' ? ' dans ' . $membership['name'] : '');
-        // 30 s : la page ouverte marque la conversation lue à chaque interrogation (au plus toutes les 30 s).
+        // viewing_at : rafraîchi par la page tant que la conversation est affichée (au plus toutes les 10 s),
+        // effacé dès qu'elle est masquée (écran verrouillé, autre onglet) : l'alerte repart tout de suite.
         $recipients = $this->db->fetchAll(
             "SELECT cm.user_id,
                     (SELECT MAX(n.id) FROM notifications n WHERE n.user_id = cm.user_id AND n.type = 'chat.message' AND n.url = ? AND n.read_at IS NULL) AS open_id
              FROM conversation_members cm
              WHERE cm.conversation_id = ? AND cm.user_id <> ? AND cm.left_at IS NULL AND cm.notify = 1
-               AND (cm.last_read_at IS NULL OR cm.last_read_at < UTC_TIMESTAMP() - INTERVAL 30 SECOND)",
+               AND (cm.viewing_at IS NULL OR cm.viewing_at < UTC_TIMESTAMP() - INTERVAL " . self::VIEWING_SECONDS . ' SECOND)',
             [$url, $cid, $actor['id']],
         );
         foreach ($recipients as $r) {

@@ -125,20 +125,44 @@ final class PushTest extends IntegrationTestCase
         }
     }
 
-    public function testNoAlertWhileReadingButAlertSoonAfter(): void
+    public function testNoAlertWhileViewingButAlertAsSoonAsHidden(): void
     {
         $a = $this->createUser('a@kibarou.test');
         $b = $this->createUser('b@kibarou.test');
         $this->service()->subscribe($a, $this->subscription(), '');
         $cid = $this->app->chat()->directWith($this->u($b), $a);
-        $this->app->db()->run('UPDATE conversation_members SET last_read_at = UTC_TIMESTAMP() WHERE user_id = ?', [$a]);
+        $this->app->chat()->setViewing($a, $cid, true);
         $this->app->chat()->send($this->u($b), $cid, 'pendant la lecture');
         $this->service()->flush();
-        $this->assertSame([], $this->sent, 'conversation ouverte à l\'instant : pas d\'alerte');
-        $this->app->db()->run('UPDATE conversation_members SET last_read_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE user_id = ?', [$a]);
-        $this->app->chat()->send($this->u($b), $cid, 'une minute après');
+        $this->assertSame([], $this->sent, 'conversation affichée : pas d\'alerte');
+        // Lu à l'instant puis écran verrouillé : l'alerte repart tout de suite (échange rapide au téléphone).
+        $this->app->chat()->markRead($this->u($a), $cid, PHP_INT_MAX);
+        $this->app->chat()->setViewing($a, $cid, false);
+        $this->app->chat()->send($this->u($b), $cid, 'juste après');
         $this->service()->flush();
         $this->assertCount(1, $this->sent);
+        // Page restée « affichée » mais plus d'interrogation depuis 30 s (onglet tué) : alerte.
+        $this->app->db()->run('UPDATE conversation_members SET viewing_at = UTC_TIMESTAMP() - INTERVAL 30 SECOND WHERE user_id = ?', [$a]);
+        $this->app->chat()->send($this->u($b), $cid, 'plus tard');
+        $this->service()->flush();
+        $this->assertCount(2, $this->sent);
+    }
+
+    public function testViewingSignalFromPagesAndBeacon(): void
+    {
+        $a = $this->createUser('a@kibarou.test');
+        $b = $this->createUser('b@kibarou.test');
+        $cid = $this->app->chat()->directWith($this->u($b), $a);
+        $viewing = fn () => $this->app->db()->value('SELECT viewing_at FROM conversation_members WHERE conversation_id = ? AND user_id = ?', [$cid, $a]);
+        $this->login('a@kibarou.test', 'Motdepasse123');
+        $this->get("/chat/$cid");
+        $this->assertNotNull($viewing(), 'ouverture de la conversation');
+        $this->post("/api/chat/conversations/$cid/viewing", ['on' => '0']);
+        $this->assertNull($viewing(), 'masquée');
+        $this->get('/api/chat/updates', ['since' => '0', 'open' => (string) $cid]);
+        $this->assertNull($viewing(), 'interrogation d\'un onglet masqué');
+        $this->get('/api/chat/updates', ['since' => '0', 'open' => (string) $cid, 'visible' => '1']);
+        $this->assertNotNull($viewing(), 'interrogation de la page affichée');
     }
 
     public function testNoPushWhenAlertDisabledOrNoDevice(): void

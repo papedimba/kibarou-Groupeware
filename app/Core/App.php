@@ -231,7 +231,7 @@ final class App
     private static function isPassive(Request $request): bool
     {
         return ($request->method === 'GET' && str_starts_with($request->path, '/api/'))
-            || ($request->method === 'POST' && preg_match('#^/api/chat/conversations/\d+/read$#', $request->path) === 1 && (string) $request->input('active', '') !== '1');
+            || ($request->method === 'POST' && preg_match('#^/api/chat/conversations/\d+/(read|viewing)$#', $request->path) === 1 && (string) $request->input('active', '') !== '1');
     }
 
     public function handle(Request $request, Router $router): Response

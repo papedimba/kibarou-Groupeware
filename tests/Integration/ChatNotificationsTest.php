@@ -57,9 +57,10 @@ final class ChatNotificationsTest extends IntegrationTestCase
         $this->assertSame(['Nouveau message de Moussa Traoré', "/chat/$cid"], [$n[0]['title'], $n[0]['url']]);
         $this->app->chat()->markRead($this->u($a), $cid, $last);
         $this->assertNotNull($this->chatNotifications($a)[0]['read_at'], 'lire la conversation lit la notification');
-        $this->app->chat()->send($this->u($b), $cid, 'juste après lecture');
-        $this->assertCount(1, $this->chatNotifications($a), 'lu il y a moins de 2 min : pas de notification');
-        $this->app->db()->run('UPDATE conversation_members SET last_read_at = UTC_TIMESTAMP() - INTERVAL 3 MINUTE WHERE user_id = ?', [$a]);
+        $this->app->chat()->setViewing($a, $cid, true);
+        $this->app->chat()->send($this->u($b), $cid, 'pendant la lecture');
+        $this->assertCount(1, $this->chatNotifications($a), 'conversation affichée : pas de notification');
+        $this->app->chat()->setViewing($a, $cid, false);
         $this->app->chat()->send($this->u($b), $cid, 'plus tard');
         $this->assertCount(2, $this->chatNotifications($a));
     }

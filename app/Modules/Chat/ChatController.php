@@ -112,6 +112,9 @@ final class ChatController extends Controller
         $open = $request->int('open');
         // Positions de lecture de la conversation ouverte : seulement pour l'un de ses membres actifs.
         $reads = $open > 0 && $repo->membership($me, $open) !== null ? ['reads' => $repo->reads($open, $me)] : [];
+        if ($open > 0 && $request->int('visible') === 1) {
+            $this->app->chat()->setViewing($me, $open, true);
+        }
         return Response::json($reads + [
             'events' => array_map(self::event(...), $repo->hydrate($me, $repo->events($me, max(0, $request->int('since'))))),
             'unread' => (object) array_map('intval', $unread),
@@ -178,6 +181,13 @@ final class ChatController extends Controller
         $response->headers['Content-Type'] = 'application/octet-stream';
         $response->headers['Content-Disposition'] = 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
         return $response;
+    }
+
+    /** Conversation masquée (écran verrouillé, autre onglet) ou de nouveau affichée : envoyé par sendBeacon. */
+    public function viewing(Request $request): Response
+    {
+        $this->app->chat()->setViewing((int) $this->user()['id'], $this->id($request), $request->int('on') === 1);
+        return Response::json(['ok' => true]);
     }
 
     /** Accusé de lecture ; passif (ne prolonge pas la session) sauf si active=1 — voir App::handle. */
@@ -270,6 +280,7 @@ final class ChatController extends Controller
             if ($events !== []) {
                 $this->app->chat()->markRead($this->user(), $cid, (int) end($events)['id']);
             }
+            $this->app->chat()->setViewing($me, $cid, true);
             $current = null;
             foreach ($data['conversations'] as &$c) {
                 if ((int) $c['id'] === $cid) {
