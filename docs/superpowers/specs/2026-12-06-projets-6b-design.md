@@ -1,6 +1,6 @@
 # Lot 6b — Projets : conception
 
-Statut : rédigé le 06/12/2026 ; en attente d'approbation.
+Statut : approuvé le 06/12/2026 avec les 4 choix proposés.
 Références : PLAN.md (lot 6) ; tâches (lot 6a, `docs/superpowers/specs/2026-12-06-taches-6a-design.md`) ; rôles et permissions (lot 1) ; notifications (lots 3, 3b) ; module `projects` déjà déclaré (désactivé) en base.
 
 ## 1. Intention

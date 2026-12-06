@@ -26,6 +26,9 @@ final class NotificationTypes
         'task.assigned' => ['label' => 'Tâche qui m\'est confiée', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
         'task.comment' => ['label' => 'Commentaire sur une tâche', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
         'task.done' => ['label' => 'Tâche terminée', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
+        'project.added' => ['label' => 'Ajout à un projet', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
+        'project.milestone' => ['label' => 'Jalon de projet atteint', 'email' => 'off', 'browser' => true, 'mandatory' => false],
+        'project.milestone_due' => ['label' => 'Jalon à atteindre demain (chef de projet)', 'email' => 'off', 'browser' => true, 'mandatory' => false],
         'task.due' => ['label' => 'Tâche à rendre aujourd\'hui', 'email' => 'off', 'browser' => true, 'mandatory' => false],
     ];
 

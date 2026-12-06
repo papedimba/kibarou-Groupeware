@@ -9,11 +9,13 @@ use App\Core\HttpException;
 use App\Core\ValidationException;
 use App\Modules\Chat\ChatAttachmentService;
 use App\Modules\Notifications\Notifier;
+use App\Modules\Projects\ProjectService;
 use App\Services\AuditLogger;
 
 /**
- * Tâches. Lecture : créateur, responsable, observateurs, responsable hiérarchique du responsable (404 sinon).
- * Modification : créateur et responsable ; changement de responsable et suppression : créateur seul.
+ * Tâches. Lecture : créateur, responsable, observateurs, responsable hiérarchique du responsable, membres du projet
+ * de la tâche et permission `projects.view_all` (404 sinon). Modification : créateur, responsable et chef du projet ;
+ * changement de responsable : créateur et chef du projet ; suppression : créateur seul.
  * Les notifications ne contiennent jamais la description ni le texte d'un commentaire.
  */
 final class TaskService
@@ -29,6 +31,7 @@ final class TaskService
         private readonly AuditLogger $audit,
         private readonly Notifier $notifier,
         private readonly ChatAttachmentService $files,
+        private readonly ProjectService $projects,
         private readonly string $timezone,
     ) {
     }
@@ -38,13 +41,17 @@ final class TaskService
     {
         $data = $this->validate($input, true);
         $me = (int) $actor['id'];
-        $id = $this->db->transaction(function () use ($data, $me) {
+        [$projectId, $milestoneId] = $this->projects->checkAttachment($me, (int) ($input['project'] ?? 0), (int) ($input['milestone'] ?? 0), null);
+        $id = $this->db->transaction(function () use ($data, $me, $actor, $projectId, $milestoneId) {
             $id = $this->db->insert('tasks', [
                 'title' => $data['title'], 'description' => $data['description'], 'assignee_id' => $data['assignee_id'], 'due_date' => $data['due_date'],
-                'priority' => $data['priority'], 'created_by' => $me, 'created_at' => now_utc(), 'updated_at' => now_utc(),
+                'priority' => $data['priority'], 'project_id' => $projectId, 'milestone_id' => $milestoneId, 'created_by' => $me, 'created_at' => now_utc(), 'updated_at' => now_utc(),
             ]);
             $this->setWatchers($id, $data['watchers'], $data['assignee_id'], $me);
             $this->history($id, $me, 'created', null, null);
+            if ($projectId !== null) {
+                $this->projects->ensureMember($actor, $projectId, (int) $data['assignee_id']);
+            }
             return $id;
         });
         $this->notifyAssigned($actor, $id, $data['assignee_id'], $data['title']);
@@ -84,6 +91,7 @@ final class TaskService
             ),
             'canEdit' => $this->canEdit($task, $me),
             'isCreator' => (int) $task['created_by'] === $me,
+            'canReassign' => $this->canReassign($task, $me),
         ];
     }
 
@@ -93,15 +101,24 @@ final class TaskService
         $me = (int) $actor['id'];
         $task = $this->requireEditable($me, $id);
         $data = $this->validate($input, false);
-        $isCreator = (int) $task['created_by'] === $me;
-        if ($data['assignee_id'] !== null && $data['assignee_id'] !== (int) $task['assignee_id'] && !$isCreator) {
-            throw new HttpException(403, 'Seul le créateur de la tâche peut changer de responsable.');
+        if ($data['assignee_id'] !== null && $data['assignee_id'] !== (int) $task['assignee_id'] && !$this->canReassign($task, $me)) {
+            throw new HttpException(403, 'Seuls le créateur de la tâche et le chef de projet changent de responsable.');
         }
         $assignee = $data['assignee_id'] ?? (int) $task['assignee_id'];
-        $this->db->transaction(function () use ($id, $me, $task, $data, $assignee) {
+        $current = $task['project_id'] !== null ? (int) $task['project_id'] : null;
+        [$projectId, $milestoneId] = array_key_exists('project', $input)
+            ? $this->projects->checkAttachment($me, (int) $input['project'], (int) ($input['milestone'] ?? 0), $current)
+            : [$current, $task['milestone_id'] !== null ? (int) $task['milestone_id'] : null];
+        $this->db->transaction(function () use ($id, $me, $actor, $task, $data, $assignee, $projectId, $milestoneId) {
             $this->db->update('tasks', ['title' => $data['title'], 'description' => $data['description'], 'due_date' => $data['due_date'],
-                'priority' => $data['priority'], 'assignee_id' => $assignee, 'updated_at' => now_utc()], ['id' => $id]);
+                'priority' => $data['priority'], 'assignee_id' => $assignee, 'project_id' => $projectId, 'milestone_id' => $milestoneId, 'updated_at' => now_utc()], ['id' => $id]);
             $this->recordChanges($id, $me, $task, ['title' => $data['title'], 'due_date' => $data['due_date'], 'priority' => $data['priority'], 'assignee_id' => $assignee]);
+            if ((string) $task['project_id'] !== (string) $projectId) {
+                $this->history($id, $me, 'project', $task['project_name'], $projectId !== null ? (string) $this->db->value('SELECT name FROM projects WHERE id = ?', [$projectId]) : null);
+            }
+            if ($projectId !== null) {
+                $this->projects->ensureMember($actor, $projectId, $assignee);
+            }
             $this->setWatchers($id, $data['watchers'], $assignee, (int) $task['created_by']);
             $this->mirrorAction($task, ($data['title'] !== $task['title'] ? ['title' => $data['title']] : []) + ['due_date' => $data['due_date'], 'assignee_id' => $assignee]); // titre recopié seulement s'il change (l'action peut en avoir un plus long)
         });
@@ -223,31 +240,59 @@ final class TaskService
      * Les tâches terminées depuis plus de 30 jours ne restent que dans « done ».
      * @return list<array<string,mixed>>
      */
-    public function list(int $userId, string $tab, bool $meetingOnly = false): array
+    public function list(int $userId, string $tab, bool $meetingOnly = false, ?int $projectId = null): array
     {
-        $params = [$this->today()];
-        $where = match ($tab) {
-            'delegated' => 't.created_by = ? AND t.assignee_id <> ?',
-            'team' => 't.assignee_id <> ? AND (a.manager_id = ? OR d.manager_user_id = ?)',
-            'done' => "t.status = 'done' AND " . $this->visibleSql(),
-            default => 't.assignee_id = ?',
+        [$visible, $visibleParams] = $this->visibility($userId);
+        [$where, $params] = match ($tab) {
+            'delegated' => ['t.created_by = ? AND t.assignee_id <> ?', [$userId, $userId]],
+            'team' => ['t.assignee_id <> ? AND (a.manager_id = ? OR d.manager_user_id = ?)', [$userId, $userId, $userId]],
+            'done' => ["t.status = 'done' AND " . $visible, $visibleParams],
+            default => ['t.assignee_id = ?', [$userId]],
         };
-        $params = [...$params, ...match ($tab) {
-            'delegated' => [$userId, $userId],
-            'team' => [$userId, $userId, $userId],
-            'done' => array_fill(0, 5, $userId),
-            default => [$userId],
-        }];
-        $recent = $tab === 'done' ? '' : " AND (t.status <> 'done' OR t.done_at > UTC_TIMESTAMP() - INTERVAL " . self::DONE_VISIBLE_DAYS . ' DAY)';
-        $order = $tab === 'done' ? 't.done_at DESC' : "t.status = 'done', t.due_date IS NULL, t.due_date, FIELD(t.priority, 'urgent', 'high', 'normal'), t.id";
+        if ($tab !== 'done') {
+            $where .= " AND (t.status <> 'done' OR t.done_at > UTC_TIMESTAMP() - INTERVAL " . self::DONE_VISIBLE_DAYS . ' DAY)';
+        }
+        if ($meetingOnly) {
+            $where .= " AND t.source = 'meeting'";
+        }
+        if ($projectId !== null) {
+            $where .= ' AND t.project_id = ?';
+            $params[] = $projectId;
+        }
+        return $this->query($where, $params, $tab === 'done' ? 't.done_at DESC' : null);
+    }
+
+    /**
+     * Tâches d'un projet (l'appelant a vérifié que la personne voit le projet), filtrables par responsable et jalon.
+     * @return list<array<string,mixed>>
+     */
+    public function forProject(int $projectId, ?int $assignee = null, ?int $milestone = null): array
+    {
+        $where = 't.project_id = ?';
+        $params = [$projectId];
+        foreach (['t.assignee_id' => $assignee, 't.milestone_id' => $milestone] as $col => $value) {
+            if ($value !== null) {
+                $where .= " AND $col = ?";
+                $params[] = $value;
+            }
+        }
+        return $this->query($where, $params, null);
+    }
+
+    /** @param list<mixed> $params @return list<array<string,mixed>> */
+    private function query(string $where, array $params, ?string $order): array
+    {
+        $order ??= "t.status = 'done', t.due_date IS NULL, t.due_date, FIELD(t.priority, 'urgent', 'high', 'normal'), t.id";
         return $this->db->fetchAll(
             "SELECT t.*, a.first_name, a.last_name, a.avatar_path, CONCAT(a.first_name, ' ', a.last_name) AS assignee_name,
                     (t.status <> 'done' AND t.due_date < ?) AS overdue,
-                    (SELECT COUNT(*) FROM task_comments c WHERE c.task_id = t.id) AS comment_count
+                    (SELECT COUNT(*) FROM task_comments c WHERE c.task_id = t.id) AS comment_count,
+                    pr.name AS project_name, pr.code AS project_code, pr.lead_id AS project_lead_id
              FROM tasks t JOIN users a ON a.id = t.assignee_id LEFT JOIN departments d ON d.id = a.department_id
-             WHERE t.deleted_at IS NULL AND $where$recent" . ($meetingOnly ? " AND t.source = 'meeting'" : '') . "
+             LEFT JOIN projects pr ON pr.id = t.project_id
+             WHERE t.deleted_at IS NULL AND $where
              ORDER BY $order LIMIT 300",
-            $params,
+            [$this->today(), ...$params],
         );
     }
 
@@ -349,21 +394,26 @@ final class TaskService
     /** Tâche visible par la personne, avec noms et origine ; null sinon. @return array<string,mixed>|null */
     private function visible(int $userId, int $id): ?array
     {
+        [$sql, $params] = $this->visibility($userId);
         return $this->db->fetch(
             "SELECT t.*, CONCAT(a.first_name, ' ', a.last_name) AS assignee_name, CONCAT(c.first_name, ' ', c.last_name) AS creator_name,
-                    e.title AS event_title, (SELECT 1 FROM event_participants p WHERE p.event_id = t.event_id AND p.user_id = ?) AS can_open_event
+                    e.title AS event_title, (SELECT 1 FROM event_participants p WHERE p.event_id = t.event_id AND p.user_id = ?) AS can_open_event,
+                    pr.name AS project_name, pr.code AS project_code, pr.lead_id AS project_lead_id, ms.title AS milestone_title
              FROM tasks t JOIN users a ON a.id = t.assignee_id LEFT JOIN departments d ON d.id = a.department_id
              LEFT JOIN users c ON c.id = t.created_by LEFT JOIN events e ON e.id = t.event_id
-             WHERE t.id = ? AND t.deleted_at IS NULL AND " . $this->visibleSql(),
-            [$userId, $id, ...array_fill(0, 5, $userId)],
+             LEFT JOIN projects pr ON pr.id = t.project_id LEFT JOIN project_milestones ms ON ms.id = t.milestone_id
+             WHERE t.id = ? AND t.deleted_at IS NULL AND " . $sql,
+            [$userId, $id, ...$params],
         );
     }
 
-    /** Condition de lecture (5 paramètres : la personne). Suppose `t`, `a` (responsable) et `d` (son service). */
-    private function visibleSql(): string
+    /** Condition de lecture et ses paramètres. Suppose `t`, `a` (responsable) et `d` (son service). @return array{0:string,1:list<int>} */
+    private function visibility(int $userId): array
     {
-        return '(t.created_by = ? OR t.assignee_id = ? OR EXISTS (SELECT 1 FROM task_watchers w WHERE w.task_id = t.id AND w.user_id = ?)
-                 OR a.manager_id = ? OR d.manager_user_id = ?)';
+        return ['(t.created_by = ? OR t.assignee_id = ? OR EXISTS (SELECT 1 FROM task_watchers w WHERE w.task_id = t.id AND w.user_id = ?)
+                 OR a.manager_id = ? OR d.manager_user_id = ?
+                 OR EXISTS (SELECT 1 FROM project_members pm WHERE pm.project_id = t.project_id AND pm.user_id = ?)'
+                 . ($this->projects->viewsAll($userId) ? ' OR t.project_id IS NOT NULL' : '') . ')', array_fill(0, 6, $userId)];
     }
 
     /** @return array<string,mixed> */
@@ -371,14 +421,19 @@ final class TaskService
     {
         $task = $this->visible($userId, $id) ?? throw new HttpException(404);
         if (!$this->canEdit($task, $userId)) {
-            throw new HttpException(403, 'Seuls le créateur et le responsable de la tâche peuvent la modifier.');
+            throw new HttpException(403, 'Seuls le créateur, le responsable et le chef de projet peuvent modifier la tâche.');
         }
         return $task;
     }
 
     private function canEdit(array $task, int $userId): bool
     {
-        return (int) $task['created_by'] === $userId || (int) $task['assignee_id'] === $userId;
+        return (int) $task['created_by'] === $userId || (int) $task['assignee_id'] === $userId || (int) ($task['project_lead_id'] ?? 0) === $userId;
+    }
+
+    private function canReassign(array $task, int $userId): bool
+    {
+        return (int) $task['created_by'] === $userId || (int) ($task['project_lead_id'] ?? 0) === $userId;
     }
 
     /**
