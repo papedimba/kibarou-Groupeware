@@ -38,13 +38,14 @@ self.addEventListener('notificationclick', function (event) {
         var target = new URL((event.notification.data && event.notification.data.url) || fallback, self.location.origin);
         if (target.origin === self.location.origin) { url = target.href; }
     } catch (e) { url = fallback; }
-    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
-        for (var i = 0; i < list.length; i++) {
-            if (new URL(list[i].url).origin === self.location.origin) {
-                // focus() ou navigate() peuvent être refusés : on ouvre alors une nouvelle fenêtre.
-                return list[i].focus().then(function (c) { return c.navigate(url); }).catch(function () { return self.clients.openWindow(url); });
-            }
-        }
-        return self.clients.openWindow(url);
+    event.waitUntil(self.clients.matchAll({ type: 'window' }).then(function (list) {
+        // D'abord naviguer, puis donner le focus : focus() consomme le droit d'ouvrir une fenêtre accordé par le
+        // clic (Android) ; s'il passait en premier et que navigate() échouait, plus rien ne pourrait s'ouvrir.
+        var client = list.find(function (c) { return new URL(c.url).origin === self.location.origin; });
+        if (!client) { return self.clients.openWindow(url); }
+        return client.navigate(url).then(function (c) {
+            if (!c) { throw new Error('navigation refusée'); }
+            return c.focus();
+        }).catch(function () { return self.clients.openWindow(url); });
     }));
 });
