@@ -24,7 +24,14 @@ final class Request
         public readonly array $cookies = [],
         public readonly array $files = [],
         public readonly array $server = [],
+        private readonly ?string $rawBody = null,
     ) {
+    }
+
+    /** Corps brut (envoi découpé des documents) : lu à la demande, jamais en mémoire pour les autres requêtes. */
+    public function body(): string
+    {
+        return $this->rawBody ?? (string) file_get_contents('php://input');
     }
 
     public static function fromGlobals(string $basePath = ''): self

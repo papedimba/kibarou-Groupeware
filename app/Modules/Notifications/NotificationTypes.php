@@ -29,6 +29,7 @@ final class NotificationTypes
         'project.added' => ['label' => 'Ajout à un projet', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
         'project.milestone' => ['label' => 'Jalon de projet atteint', 'email' => 'off', 'browser' => true, 'mandatory' => false],
         'project.milestone_due' => ['label' => 'Jalon à atteindre demain (chef de projet)', 'email' => 'off', 'browser' => true, 'mandatory' => false],
+        'document.added' => ['label' => 'Fichier ajouté dans un dossier suivi', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
         'task.due' => ['label' => 'Tâche à rendre aujourd\'hui', 'email' => 'off', 'browser' => true, 'mandatory' => false],
     ];
 

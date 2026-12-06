@@ -1,6 +1,6 @@
 # Lot 7 — Documents : conception
 
-Statut : rédigé le 06/12/2026 ; en attente d'approbation.
+Statut : approuvé le 06/12/2026 (4 choix validés). Morceaux de 4 Mo au lieu de 5 (limite courante de 8 Mo des requêtes).
 Références : PLAN.md (lot 7 : dossiers, versions, permissions, corbeille, téléchargement sécurisé, recherche) ; services et responsables (lots 1-2) ; projets (lot 6b) ; pièces jointes de la messagerie (lot 4b : contrôle des types, photos réduites, téléchargement contrôlé) ; module `documents` déjà déclaré (désactivé) en base.
 
 ## 1. Intention

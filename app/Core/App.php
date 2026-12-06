@@ -10,6 +10,7 @@ use App\Modules\Calendar\EventRepository;
 use App\Modules\Calendar\EventService;
 use App\Modules\Meetings\MeetingService;
 use App\Modules\Projects\ProjectService;
+use App\Modules\Documents\DocumentService;
 use App\Modules\Tasks\TaskService;
 use App\Modules\Chat\ChannelService;
 use App\Modules\Chat\ChatAttachmentService;
@@ -163,6 +164,11 @@ final class App
     public function projects(): ProjectService
     {
         return $this->service(ProjectService::class, fn () => new ProjectService($this->db(), $this->audit(), $this->notifier(), $this->rbac(), (string) $this->config['app']['timezone']));
+    }
+
+    public function documents(): DocumentService
+    {
+        return $this->service(DocumentService::class, fn () => new DocumentService($this->db(), $this->audit(), $this->notifier(), $this->rbac(), $this->config['paths']['storage'] . '/private'));
     }
 
     public function channels(): ChannelService

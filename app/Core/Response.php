@@ -10,6 +10,8 @@ final class Response
     public array $headers = ['Content-Type' => 'text/html; charset=UTF-8'];
     /** @var list<array{name:string,value:string,options:array<string,mixed>}> */
     public array $cookies = [];
+    /** Fichier envoyé tel quel à la place du corps (gros documents : jamais chargés en mémoire). */
+    public ?string $file = null;
 
     public function __construct(public string $body = '', public int $status = 200)
     {
@@ -44,6 +46,14 @@ final class Response
         }
         foreach ($this->cookies as $c) {
             setcookie($c['name'], $c['value'], $c['options']);
+        }
+        if ($this->file !== null) {
+            header('Content-Length: ' . filesize($this->file));
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            readfile($this->file);
+            return;
         }
         echo $this->body;
     }
