@@ -183,7 +183,7 @@ final class DocumentController extends Controller
     public function startUpload(Request $request): Response
     {
         try {
-            return Response::json(['id' => $this->docs()->startUpload($this->user(), $request->post), 'chunk' => DocumentService::CHUNK]);
+            return Response::json(['id' => $this->docs()->startUpload($this->user(), $request->post), 'chunk' => DocumentService::chunkSize()]);
         } catch (ValidationException $e) {
             return Response::json(['error' => implode(' ', $e->errors)], 422);
         }
@@ -347,6 +347,10 @@ final class DocumentController extends Controller
         // PDF et photos (type vérifié sur le contenu) s'ouvrent dans le navigateur ; le reste est toujours téléchargé.
         $inline = $inline && $mime !== null;
         $response->headers['Content-Type'] = $inline ? $mime : 'application/octet-stream';
+        if ($inline && $mime === 'application/pdf') {
+            // Lecteur PDF du navigateur : la politique globale (object-src 'none') peut l'empêcher de s'afficher.
+            $response->headers['Content-Security-Policy'] = "default-src 'none'; object-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'";
+        }
         $response->headers['Content-Disposition'] = ($inline ? 'inline' : 'attachment') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
         return $response;
     }

@@ -21,6 +21,7 @@ final class DocumentService
     public const MAX_BYTES = 100 * 1024 * 1024;
     /** Morceau de l'envoi découpé : sous la limite courante de 8 Mo des requêtes (post_max_size). */
     public const CHUNK = 4 * 1024 * 1024;
+    private const MAX_OPEN_UPLOADS = 10;
     public const TRASH_DAYS = 30;
     public const KINDS = ['company' => 'Entreprise', 'department' => 'Service', 'project' => 'Projet', 'custom' => 'Espace libre'];
     public const ROLES = ['read' => 'Lecture', 'write' => 'Contribution', 'manage' => 'Gestion'];
@@ -29,7 +30,8 @@ final class DocumentService
     public const INLINE = ['pdf' => 'application/pdf', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'];
     private const LEVEL = ['read' => 1, 'write' => 2, 'manage' => 3];
     private const MAX_DEPTH = 8;
-    private const MAX_PIXELS = 24_000_000;
+    /** Vignette : au-delà, décodage et rotation risqueraient de dépasser la mémoire de l'hébergement. */
+    private const MAX_PIXELS = 12_000_000;
     private const THUMB = 320;
     private const OOXML = [
         'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml',
@@ -450,10 +452,15 @@ final class DocumentService
         $base = 'documents/' . gmdate('Y/m') . '/' . bin2hex(random_bytes(16));
         $stored = $base . '.bin';
         $this->write($stored, fn (string $p) => $move ? rename($tmp, $p) : copy($tmp, $p));
-        $thumb = $this->thumbnail($this->privateDir . '/' . $stored, $ext, $base . '-t.webp');
-        $row = ['stored_path' => $stored, 'thumb_path' => $thumb, 'ext' => $ext, 'mime' => $mime, 'size' => $size,
-            'sha256' => hash_file('sha256', $this->privateDir . '/' . $stored), 'note' => $note !== '' ? $note : null];
+        $thumb = null;
         try {
+            try {
+                $thumb = $this->thumbnail($this->privateDir . '/' . $stored, $ext, $base . '-t.webp');
+            } catch (\Throwable) {
+                $thumb = null; // une vignette ratée n'empêche pas de ranger le fichier
+            }
+            $row = ['stored_path' => $stored, 'thumb_path' => $thumb, 'ext' => $ext, 'mime' => $mime, 'size' => $size,
+                'sha256' => hash_file('sha256', $this->privateDir . '/' . $stored), 'note' => $note !== '' ? $note : null];
             [$id, $number] = $this->db->transaction(function () use ($user, $spaceId, $folderId, $name, $description, $existing, $row) {
                 $id = $existing !== null ? (int) $existing['id'] : $this->db->insert('doc_files', ['space_id' => $spaceId, 'folder_id' => $folderId, 'name' => $name,
                     'description' => $description !== '' ? $description : null, 'created_by' => $user['id'], 'created_at' => now_utc(), 'updated_at' => now_utc()]);
@@ -552,11 +559,15 @@ final class DocumentService
                 return;
             }
             $parentId = $this->liveFolder($this->nullableId($row['parent_id']));
+            if ($parentId !== null && count($this->ancestors($this->db->fetch('SELECT * FROM doc_folders WHERE id = ?', [$parentId]) ?? [])) + $this->height($id, true) > self::MAX_DEPTH) {
+                $parentId = null; // le dossier parent a été déplacé plus bas : retour à la racine plutôt que 9 niveaux
+            }
             $name = $this->freeName((string) $row['name'], fn (string $n) => $this->db->value(
                 'SELECT 1 FROM doc_folders WHERE space_id = ? AND parent_id <=> ? AND name = ? AND deleted_at IS NULL', [$spaceId, $parentId, $n]) !== null);
             // Le contenu supprimé avec le dossier (même instant, pas supprimé séparément) revient avec lui.
-            $in = implode(',', $this->subtree($id, true));
-            $this->db->run("UPDATE doc_folders SET deleted_at = NULL, deleted_by = NULL, trash_root = 0 WHERE id IN ($in) AND deleted_at = ? AND (trash_root = 0 OR id = ?)", [$row['deleted_at'], $id]);
+            $restored = $this->deletedWith($id, (string) $row['deleted_at']);
+            $in = implode(',', $restored);
+            $this->db->run("UPDATE doc_folders SET deleted_at = NULL, deleted_by = NULL, trash_root = 0 WHERE id IN ($in)");
             $this->db->run("UPDATE doc_files SET deleted_at = NULL, deleted_by = NULL WHERE folder_id IN ($in) AND deleted_at = ? AND trash_root = 0", [$row['deleted_at']]);
             $this->db->update('doc_folders', ['parent_id' => $parentId, 'name' => $name], ['id' => $id]);
         });
@@ -578,7 +589,10 @@ final class DocumentService
         $count = ['trash' => 0, 'uploads' => 0];
         $limit = 'UTC_TIMESTAMP() - INTERVAL ' . self::TRASH_DAYS . ' DAY';
         foreach (['folder' => 'doc_folders', 'file' => 'doc_files'] as $type => $table) {
-            foreach ($this->db->fetchAll("SELECT id, name, space_id FROM $table WHERE trash_root = 1 AND deleted_at IS NOT NULL AND deleted_at < $limit") as $row) {
+            foreach ($this->db->fetchAll("SELECT id, name, space_id FROM $table WHERE trash_root = 1 AND deleted_at IS NOT NULL AND deleted_at < $limit ORDER BY id") as $row) {
+                if ($this->db->value("SELECT 1 FROM $table WHERE id = ?", [$row['id']]) === null) {
+                    continue; // déjà emporté avec son dossier parent, purgé juste avant
+                }
                 $this->destroy($type, (int) $row['id']);
                 $this->audit->log(null, 'document.purged', $type === 'file' ? 'doc_file' : 'doc_folder', (int) $row['id'], ['name' => $row['name'], 'space' => (int) $row['space_id'], 'auto' => true]);
                 $count['trash']++;
@@ -621,6 +635,9 @@ final class DocumentService
         if ($size > self::MAX_BYTES) {
             throw $this->fail('Ce fichier est trop lourd (100 Mo au maximum).');
         }
+        if ((int) $this->db->value('SELECT COUNT(*) FROM doc_uploads WHERE user_id = ?', [$user['id']]) >= self::MAX_OPEN_UPLOADS) {
+            throw $this->fail('Trop d\'envois en cours : attendez la fin des précédents.');
+        }
         $id = $this->db->insert('doc_uploads', ['user_id' => $user['id'], 'space_id' => $spaceId, 'folder_id' => $folderId, 'file_id' => $fileId,
             'name' => $name, 'size' => $size, 'created_at' => now_utc()]);
         $this->write($this->relativePart($id), static fn (string $p) => touch($p));
@@ -635,22 +652,29 @@ final class DocumentService
     {
         $u = $this->upload($user, $uploadId);
         $len = strlen($data);
-        if ($len < 1 || $len > self::CHUNK || $offset < 0 || $offset > (int) $u['received'] || $offset + $len > (int) $u['size']) {
+        if ($len < 1 || $len > self::CHUNK || $offset < 0 || $offset + $len > (int) $u['size']) {
             throw $this->fail('Morceau de fichier invalide : l\'envoi doit être repris.');
         }
         $fh = fopen($this->partPath($uploadId), 'c');
         if ($fh === false || !flock($fh, LOCK_EX)) {
             throw new \RuntimeException('Fichier d\'envoi inaccessible.');
         }
-        ftruncate($fh, $offset);
-        fseek($fh, $offset);
-        $ok = fwrite($fh, $data) === $len;
-        flock($fh, LOCK_UN);
-        fclose($fh);
-        if (!$ok) {
-            throw new \RuntimeException('Écriture du morceau impossible.');
+        try {
+            // Sous le verrou, la taille réelle fait foi : un morceau en retard ne peut ni laisser de trou ni allonger le fichier.
+            if ($offset > (int) fstat($fh)['size']) {
+                throw $this->fail('Morceau de fichier invalide : l\'envoi doit être repris.');
+            }
+            ftruncate($fh, $offset);
+            fseek($fh, $offset);
+            if (fwrite($fh, $data) !== $len) {
+                throw new \RuntimeException('Écriture du morceau impossible.');
+            }
+            fflush($fh);
+            $this->db->update('doc_uploads', ['received' => $offset + $len], ['id' => $uploadId]);
+        } finally {
+            flock($fh, LOCK_UN);
+            fclose($fh);
         }
-        $this->db->update('doc_uploads', ['received' => $offset + $len], ['id' => $uploadId]);
         return $offset + $len;
     }
 
@@ -671,6 +695,19 @@ final class DocumentService
             @unlink($part);
         }
         return $id;
+    }
+
+    /** Taille des morceaux : 4 Mo, ou moins si l'hébergement limite les requêtes en dessous (marge pour les en-têtes). */
+    public static function chunkSize(): int
+    {
+        $limit = self::iniBytes((string) ini_get('post_max_size'));
+        return $limit > 0 ? max(256 * 1024, min(self::CHUNK, $limit - 256 * 1024)) : self::CHUNK;
+    }
+
+    private static function iniBytes(string $ini): int
+    {
+        $n = (int) $ini;
+        return match (strtolower(substr(trim($ini), -1))) { 'g' => $n * 1024 ** 3, 'm' => $n * 1024 ** 2, 'k' => $n * 1024, default => $n };
     }
 
     // --- Suivi ---
@@ -820,14 +857,27 @@ final class DocumentService
         return $ids;
     }
 
+    /** Le dossier et ceux supprimés avec lui (même instant, sans passer par un sous-dossier supprimé à part). @return list<int> */
+    private function deletedWith(int $folderId, string $deletedAt): array
+    {
+        $ids = [$folderId];
+        $level = [$folderId];
+        while ($level !== []) {
+            $level = array_map('intval', array_column($this->db->fetchAll(
+                'SELECT id FROM doc_folders WHERE trash_root = 0 AND deleted_at = ? AND parent_id IN (' . implode(',', $level) . ')', [$deletedAt]), 'id'));
+            $ids = [...$ids, ...$level];
+        }
+        return $ids;
+    }
+
     /** Nombre de niveaux du dossier et de ses sous-dossiers (1 pour un dossier sans sous-dossier). */
-    private function height(int $folderId): int
+    private function height(int $folderId, bool $withDeleted = false): int
     {
         $height = 0;
         $level = [$folderId];
         while ($level !== []) {
             $height++;
-            $level = array_column($this->db->fetchAll('SELECT id FROM doc_folders WHERE deleted_at IS NULL AND parent_id IN (' . implode(',', array_map('intval', $level)) . ')'), 'id');
+            $level = array_column($this->db->fetchAll('SELECT id FROM doc_folders WHERE ' . ($withDeleted ? '1 = 1' : 'deleted_at IS NULL') . ' AND parent_id IN (' . implode(',', array_map('intval', $level)) . ')'), 'id');
         }
         return $height;
     }

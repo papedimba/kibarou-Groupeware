@@ -310,6 +310,49 @@ final class DocumentServiceTest extends IntegrationTestCase
         $this->assertSame(['trash' => 0, 'uploads' => 1], $this->docs->purgeExpired());
     }
 
+    public function testReviewFixes(): void
+    {
+        $dept = $this->deptSpace();
+        $ann = $this->u($this->ann);
+        $chef = $this->u($this->chef);
+        $db = $this->app->db();
+
+        // Morceau en retard : la taille réelle du fichier fait foi, aucun trou rempli de zéros.
+        $id = $this->docs->startUpload($ann, ['space' => $dept, 'name' => 'a.pdf', 'size' => 30]);
+        $this->docs->chunk($ann, $id, 0, str_repeat('a', 20));
+        $this->docs->chunk($ann, $id, 0, str_repeat('b', 10)); // ancien envoi qui arrive tard : le fichier revient à 10 octets
+        $this->expectValidation(fn () => $this->docs->chunk($ann, $id, 20, str_repeat('c', 10)), 'trou après un morceau en retard');
+        // Pas plus de 10 envois ouverts par personne.
+        for ($i = 0; $i < 9; $i++) {
+            $this->docs->startUpload($ann, ['space' => $dept, 'name' => "f$i.pdf", 'size' => 10]);
+        }
+        $this->expectValidation(fn () => $this->docs->startUpload($ann, ['space' => $dept, 'name' => 'g.pdf', 'size' => 10]), 'limite d\'envois ouverts');
+        $this->assertGreaterThanOrEqual(256 * 1024, DocumentService::chunkSize());
+
+        // Sous-dossier et parent mis à la corbeille au même instant : restaurer le parent ne ressort pas le contenu du sous-dossier.
+        $x = $this->docs->createFolder($ann, $dept, null, 'X');
+        $sub = $this->docs->createFolder($ann, $dept, $x, 'S');
+        $inSub = $this->put($this->ann, $dept, $sub, 'dans-s.pdf');
+        $this->docs->deleteFolder($chef, $sub);
+        $this->docs->deleteFolder($chef, $x);
+        $at = (string) $db->value('SELECT deleted_at FROM doc_folders WHERE id = ?', [$x]);
+        $db->run('UPDATE doc_folders SET deleted_at = ? WHERE id = ?', [$at, $sub]);
+        $db->run('UPDATE doc_files SET deleted_at = ? WHERE id = ?', [$at, $inSub]);
+        $this->docs->restore($chef, 'folder', $x);
+        $this->assertStatus(404, fn () => $this->docs->file($ann, $inSub));
+        $this->assertSame([$sub], array_map('intval', array_column($this->docs->trash($chef, $dept)['folders'], 'id')));
+
+        // Purge automatique de corbeilles imbriquées : une seule entrée d'audit par élément réellement supprimé.
+        $this->docs->deleteFolder($chef, $x);
+        $db->run('UPDATE doc_folders SET deleted_at = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE id IN (?, ?)', [$x, $sub]);
+        $db->run('UPDATE doc_folders SET trash_root = 1 WHERE id = ?', [$sub]);
+        $before = (int) $db->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'document.purged'");
+        $purged = $this->docs->purgeExpired()['trash'];
+        $this->assertSame($purged, (int) $db->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'document.purged'") - $before);
+        $this->assertSame(1, $purged, 'le sous-dossier part avec son parent (purgé d\'abord) : pas de seconde entrée');
+        $this->assertNull($db->value('SELECT id FROM doc_folders WHERE id IN (?, ?)', [$x, $sub]));
+    }
+
     private function expectValidation(callable $fn, string $why = ''): void
     {
         try {
