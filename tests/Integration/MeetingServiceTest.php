@@ -177,7 +177,8 @@ final class MeetingServiceTest extends IntegrationTestCase
         $db = $this->app->db();
         $this->assertSame('excused', $db->value('SELECT attendance FROM event_participants WHERE event_id = ? AND user_id = ?', [$id, $this->bob]));
         $this->assertSame(['Commander 20 m³'], array_column($db->fetchAll('SELECT text FROM meeting_decisions WHERE event_id = ?', [$id]), 'text'));
-        $this->assertSame(0, $this->notifs($this->bob, 'meeting.action'), 'pas de notification pendant la rédaction');
+        $this->assertSame(0, $this->notifs($this->bob, 'task.assigned'), 'pas de notification pendant la rédaction');
+        $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM tasks'), 'pas de tâche avant la diffusion');
 
         // Réenregistrement : l'action garde son identité.
         $action = $db->fetch('SELECT * FROM meeting_actions WHERE event_id = ?', [$id]);
@@ -189,7 +190,9 @@ final class MeetingServiceTest extends IntegrationTestCase
         $this->assertSame(1, $this->notifs($this->org, 'meeting.minutes'));
         $this->assertSame(0, $this->notifs($this->sec, 'meeting.minutes'), 'pas à soi-même');
         $this->assertSame(0, $this->notifs($this->bob, 'meeting.minutes'), 'pas à ceux qui ont décliné');
-        $this->assertSame(1, $this->notifs($this->bob, 'meeting.action'), 'mais son action, oui');
+        $this->assertSame(1, $this->notifs($this->bob, 'task.assigned'), 'mais son action, oui (devenue tâche)');
+        $task = $db->fetch('SELECT * FROM tasks WHERE meeting_action_id = ?', [$action['id']]);
+        $this->assertSame(['meeting', $id, $this->bob, 'Appeler le fournisseur (béton)'], [$task['source'], (int) $task['event_id'], (int) $task['assignee_id'], $task['title']]);
 
         // Verrouillé.
         $this->assertStatus(409, fn () => $this->minutes($id, $this->org, ['notes' => [$item => 'modifié']]));
@@ -203,7 +206,14 @@ final class MeetingServiceTest extends IntegrationTestCase
             ['item_id' => '', 'title' => 'Mettre à jour le planning', 'assignee' => (string) $this->bob, 'due' => ''],
         ]]);
         $this->app->meetings()->publish($this->u($this->org), $id, $this->version($id));
-        $this->assertSame(2, $this->notifs($this->bob, 'meeting.action'));
+        $this->assertSame(2, $this->notifs($this->bob, 'task.assigned'));
+        $this->assertSame(2, (int) $db->value('SELECT COUNT(*) FROM tasks WHERE event_id = ?', [$id]), 'pas de doublon à la rediffusion');
+
+        // Réouverture : l'action retirée emporte sa tâche si personne n'y a touché ; sinon la tâche reste.
+        $this->app->tasks()->comment($this->u($this->bob), (int) $task['id'], 'Appelé, en attente du devis', []);
+        $this->app->meetings()->reopen($this->u($this->org), $id);
+        $this->minutes($id, $this->org, ['actions' => []]);
+        $this->assertSame([(int) $task['id']], array_map('intval', array_column($db->fetchAll('SELECT id FROM tasks WHERE event_id = ? AND deleted_at IS NULL', [$id]), 'id')));
         $this->assertSame(2, $this->notifs($this->sec, 'meeting.minutes') + $this->notifs($this->org, 'meeting.minutes'));
     }
 
@@ -238,15 +248,20 @@ final class MeetingServiceTest extends IntegrationTestCase
             ['item_id' => '', 'title' => 'Sans date', 'assignee' => (string) $this->bob, 'due' => ''],
         ]]);
         $this->app->meetings()->publish($this->u($this->org), $id, $this->version($id));
-        $mine = $this->app->meetings()->myActions($this->bob);
+        $mine = $this->app->tasks()->list($this->bob, 'mine', true);
         $this->assertSame(['En retard', 'Plus tard', 'Sans date'], array_column($mine, 'title'));
         $this->assertTrue((bool) $mine[0]['overdue']);
-        $first = (int) $mine[0]['id'];
+        $first = (int) $this->app->db()->value("SELECT id FROM meeting_actions WHERE event_id = ? AND title = 'En retard'", [$id]);
         $this->assertStatus(404, fn () => $this->app->meetings()->setActionDone($this->u($this->sec), $first, true));
+        // « Fait » sur la réunion = tâche terminée, et inversement.
         $this->app->meetings()->setActionDone($this->u($this->bob), $first, true);
-        $this->assertSame(['Plus tard', 'Sans date', 'En retard'], array_column($this->app->meetings()->myActions($this->bob), 'title'));
+        $this->assertSame('done', $this->app->db()->value('SELECT status FROM tasks WHERE meeting_action_id = ?', [$first]));
+        $this->assertSame(['Plus tard', 'Sans date', 'En retard'], array_column($this->app->tasks()->list($this->bob, 'mine', true), 'title'), 'terminée : en dernier');
         $this->app->meetings()->setActionDone($this->u($this->org), $first, false);
         $this->assertSame('open', $this->app->db()->value('SELECT status FROM meeting_actions WHERE id = ?', [$first]));
+        $this->assertSame('todo', $this->app->db()->value('SELECT status FROM tasks WHERE meeting_action_id = ?', [$first]));
+        $this->app->tasks()->setStatus($this->u($this->bob), (int) $this->app->db()->value('SELECT id FROM tasks WHERE meeting_action_id = ?', [$first]), 'done');
+        $this->assertSame('done', $this->app->db()->value('SELECT status FROM meeting_actions WHERE id = ?', [$first]));
     }
 
     public function testDecisionRegisterOnlyPublishedAndMine(): void

@@ -18,6 +18,7 @@ use App\Modules\Install\InstallController;
 use App\Modules\Notifications\NotificationsController;
 use App\Modules\Organization\OrganizationController;
 use App\Modules\Roles\RolesController;
+use App\Modules\Tasks\TaskController;
 use App\Modules\Users\ProfileController;
 use App\Modules\Users\UsersController;
 
@@ -100,6 +101,20 @@ return static function (Router $r): void {
             $r->get('/meetings/{id}/minutes', [MeetingController::class, 'minutesForm']);
             $r->post('/meetings/{id}/minutes', [MeetingController::class, 'saveMinutes']);
             $r->post('/meetings/{id}/reopen', [MeetingController::class, 'reopen']);
+        });
+
+        $r->group(['perm:tasks.use'], static function (Router $r) {
+            $r->get('/tasks', [TaskController::class, 'index']);
+            $r->get('/tasks/new', [TaskController::class, 'newForm']);
+            $r->post('/tasks', [TaskController::class, 'create']);
+            $r->get('/tasks/attachments/{id}', [TaskController::class, 'attachment']);
+            $r->get('/tasks/attachments/{id}/thumb', [TaskController::class, 'thumb']);
+            $r->get('/tasks/{id}', [TaskController::class, 'show']);
+            $r->get('/tasks/{id}/edit', [TaskController::class, 'editForm']);
+            $r->post('/tasks/{id}', [TaskController::class, 'update']);
+            $r->post('/tasks/{id}/status', [TaskController::class, 'status']);
+            $r->post('/tasks/{id}/delete', [TaskController::class, 'delete']);
+            $r->post('/tasks/{id}/comments', [TaskController::class, 'comment']);
         });
 
         $r->group(['perm:chat.use'], static function (Router $r) {

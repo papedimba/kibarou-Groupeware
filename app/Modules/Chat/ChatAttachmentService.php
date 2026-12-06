@@ -39,6 +39,18 @@ final class ChatAttachmentService
      */
     public function store(int $uploaderId, int $conversationId, array $file): array
     {
+        $row = ['conversation_id' => $conversationId, 'uploader_id' => $uploaderId, 'message_id' => null] + $this->process($file, 'chat');
+        $row['id'] = $this->db->insert('chat_attachments', $row);
+        return $row;
+    }
+
+    /**
+     * Contrôle, réduit et range un fichier envoyé (messagerie, tâches) ; ne l'enregistre pas en base.
+     * @param array<string,mixed> $file entrée de $_FILES @param 'chat'|'tasks' $area
+     * @return array<string,mixed> original_name, kind, stored_path, thumb_path, mime, size, width, height, created_at
+     */
+    public function process(array $file, string $area): array
+    {
         $name = $this->cleanName((string) ($file['name'] ?? ''));
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         $isPhoto = in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true);
@@ -57,31 +69,28 @@ final class ChatAttachmentService
             throw $this->fail(self::MSG_OLD);
         }
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
-        $base = 'chat/' . gmdate('Y/m') . '/' . bin2hex(random_bytes(16));
-        $row = ['conversation_id' => $conversationId, 'uploader_id' => $uploaderId, 'message_id' => null,
-            'original_name' => $name, 'created_at' => now_utc()];
+        $base = ($area === 'tasks' ? 'tasks' : 'chat') . '/' . gmdate('Y/m') . '/' . bin2hex(random_bytes(16));
+        $row = ['original_name' => $name, 'created_at' => now_utc()];
 
         if ($isPhoto && in_array($mime, self::IMAGE_TYPES, true)) {
             [$image, $thumb] = $this->images($tmp);
             $this->write($base . '.webp', fn (string $p) => imagewebp($image, $p, 82));
             $this->write($base . '-t.webp', fn (string $p) => imagewebp($thumb, $p, 78));
-            $row += ['kind' => 'image', 'stored_path' => $base . '.webp', 'thumb_path' => $base . '-t.webp', 'mime' => 'image/webp',
+            return $row + ['kind' => 'image', 'stored_path' => $base . '.webp', 'thumb_path' => $base . '-t.webp', 'mime' => 'image/webp',
                 'size' => (int) filesize($this->privateDir . '/' . $base . '.webp'), 'width' => imagesx($image), 'height' => imagesy($image)];
-        } elseif ($this->isDocument($ext, $mime, $tmp)) {
-            $this->write($base . '.bin', fn (string $p) => copy($tmp, $p));
-            $row += ['kind' => 'file', 'stored_path' => $base . '.bin', 'thumb_path' => null,
-                'mime' => $ext === 'pdf' ? 'application/pdf' : self::OFFICE[$ext][1], 'size' => (int) filesize($tmp), 'width' => null, 'height' => null];
-        } else {
-            throw $this->fail(self::MSG_TYPE);
         }
-        $row['id'] = $this->db->insert('chat_attachments', $row);
-        return $row;
+        if ($this->isDocument($ext, $mime, $tmp)) {
+            $this->write($base . '.bin', fn (string $p) => copy($tmp, $p));
+            return $row + ['kind' => 'file', 'stored_path' => $base . '.bin', 'thumb_path' => null,
+                'mime' => $ext === 'pdf' ? 'application/pdf' : self::OFFICE[$ext][1], 'size' => (int) filesize($tmp), 'width' => null, 'height' => null];
+        }
+        throw $this->fail(self::MSG_TYPE);
     }
 
-    /** Chemin absolu d'un fichier stocké ; refuse tout chemin hors du dossier de la messagerie. */
+    /** Chemin absolu d'un fichier stocké ; refuse tout chemin hors des dossiers de la messagerie et des tâches. */
     public function absolutePath(?string $relative): ?string
     {
-        if ($relative === null || !preg_match('#^chat/\d{4}/\d{2}/[a-f0-9]{32}(-t)?\.(webp|bin)$#', $relative)) {
+        if ($relative === null || !preg_match('#^(chat|tasks)/\d{4}/\d{2}/[a-f0-9]{32}(-t)?\.(webp|bin)$#', $relative)) {
             return null;
         }
         $path = $this->privateDir . '/' . $relative;

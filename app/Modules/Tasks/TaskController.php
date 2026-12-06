@@ -1,0 +1,174 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Tasks;
+
+use App\Core\Controller;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\ValidationException;
+use App\Modules\Users\UserRepository;
+
+/** Pages des tâches : listes et Kanban, fiche, formulaire, état, commentaires et pièces jointes. */
+final class TaskController extends Controller
+{
+    private const TABS = ['mine' => 'Mes tâches', 'delegated' => 'Confiées', 'team' => 'Mon équipe', 'done' => 'Terminées'];
+
+    public function index(Request $request): Response
+    {
+        $me = (int) $this->user()['id'];
+        $svc = $this->app->tasks();
+        $tabs = self::TABS;
+        if (!$svc->hasTeam($me)) {
+            unset($tabs['team']);
+        }
+        $tab = isset($tabs[$request->str('tab')]) ? $request->str('tab') : 'mine';
+        $session = $this->app->session();
+        if (in_array($request->str('view'), ['list', 'board'], true)) {
+            $session->set('tasks_view', $request->str('view'));
+        }
+        $meetingOnly = $request->str('source') === 'meeting';
+        return $this->view('tasks/index', [
+            'currentPath' => '/tasks', 'tabs' => $tabs, 'tab' => $tab, 'meetingOnly' => $meetingOnly,
+            'mode' => $tab === 'done' ? 'list' : (string) $session->get('tasks_view', 'list'),
+            'tasks' => $svc->list($me, $tab, $meetingOnly), 'today' => $this->today(),
+        ]);
+    }
+
+    public function newForm(Request $request): Response
+    {
+        return $this->form(null, ['assignee' => (string) $this->user()['id'], 'priority' => 'normal', 'watchers' => []]);
+    }
+
+    public function create(Request $request): Response
+    {
+        try {
+            $id = $this->app->tasks()->create($this->user(), $request->post);
+        } catch (ValidationException $e) {
+            return $this->back('/tasks/new', $e->errors, $request->post);
+        }
+        return $this->redirect('/tasks/' . $id, 'Tâche créée.');
+    }
+
+    public function show(Request $request): Response
+    {
+        $data = $this->app->tasks()->show($this->user(), $this->id($request));
+        return $this->view('tasks/show', $data + ['currentPath' => '/tasks', 'today' => $this->today()]);
+    }
+
+    public function editForm(Request $request): Response
+    {
+        $data = $this->app->tasks()->show($this->user(), $this->id($request));
+        if (!$data['canEdit']) {
+            throw new HttpException(403, 'Seuls le créateur et le responsable modifient la tâche.');
+        }
+        $t = $data['task'];
+        return $this->form($data, ['title' => $t['title'], 'description' => $t['description'], 'assignee' => (string) $t['assignee_id'],
+            'due' => (string) $t['due_date'], 'priority' => $t['priority'], 'watchers' => array_column($data['watchers'], 'id')]);
+    }
+
+    public function update(Request $request): Response
+    {
+        $id = $this->id($request);
+        try {
+            $this->app->tasks()->update($this->user(), $id, $request->post);
+        } catch (ValidationException $e) {
+            return $this->back("/tasks/$id/edit", $e->errors, $request->post);
+        }
+        return $this->redirect('/tasks/' . $id, 'Tâche enregistrée.');
+    }
+
+    /** Bouton d'état, menu « Déplacer vers » ou glisser-déposer (JSON). */
+    public function status(Request $request): Response
+    {
+        $id = $this->id($request);
+        $status = $request->str('status');
+        $this->app->tasks()->setStatus($this->user(), $id, $status);
+        if ($request->wantsJson()) {
+            return Response::json(['ok' => true]);
+        }
+        $back = $request->str('back');
+        $target = $back === '/' || (str_starts_with($back, '/tasks') && !str_contains($back, '//')) ? $back : '/tasks/' . $id; // retour interne seulement
+        return $this->redirect($target, 'Tâche : ' . mb_strtolower(TaskService::STATUSES[$status]) . '.');
+    }
+
+    public function delete(Request $request): Response
+    {
+        $this->app->tasks()->delete($this->user(), $this->id($request));
+        return $this->redirect('/tasks?tab=delegated', 'Tâche supprimée.');
+    }
+
+    public function comment(Request $request): Response
+    {
+        $id = $this->id($request);
+        try {
+            $this->app->tasks()->comment($this->user(), $id, $request->str('body'), $this->uploads($request->files['files'] ?? []));
+        } catch (ValidationException $e) {
+            return $this->back("/tasks/$id#comment", $e->errors, ['body' => $request->str('body')]);
+        }
+        return $this->redirect("/tasks/$id#comments", 'Commentaire ajouté.');
+    }
+
+    public function attachment(Request $request): Response
+    {
+        return $this->serve($request, false);
+    }
+
+    public function thumb(Request $request): Response
+    {
+        return $this->serve($request, true);
+    }
+
+    private function serve(Request $request, bool $thumb): Response
+    {
+        $row = $this->app->tasks()->attachment((int) $this->user()['id'], $this->id($request));
+        $path = $this->app->tasks()->filePath($thumb ? ($row['thumb_path'] ?? null) : $row['stored_path']);
+        if ($path === null) {
+            throw new HttpException(404);
+        }
+        $response = new Response((string) file_get_contents($path));
+        $response->headers['X-Content-Type-Options'] = 'nosniff';
+        $response->headers['Cache-Control'] = 'private, max-age=86400';
+        if ($row['kind'] === 'image') {
+            $response->headers['Content-Type'] = 'image/webp';
+            return $response;
+        }
+        // Jamais affiché dans le navigateur : toujours téléchargé, sous son nom d'origine.
+        $name = (string) $row['original_name'];
+        $ascii = preg_replace('/[^A-Za-z0-9._ -]/', '_', $name) ?? 'fichier';
+        $response->headers['Content-Type'] = 'application/octet-stream';
+        $response->headers['Content-Disposition'] = 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($name);
+        return $response;
+    }
+
+    /** $_FILES['files'] (champ multiple) → liste d'entrées une par fichier. @return list<array<string,mixed>> */
+    private function uploads(mixed $field): array
+    {
+        if (!is_array($field) || !is_array($field['name'] ?? null)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_keys($field['name']) as $i) {
+            $out[] = ['name' => $field['name'][$i], 'type' => $field['type'][$i] ?? '', 'tmp_name' => $field['tmp_name'][$i] ?? '',
+                'error' => $field['error'][$i] ?? UPLOAD_ERR_NO_FILE, 'size' => $field['size'][$i] ?? 0];
+        }
+        return $out;
+    }
+
+    /** @param array<string,mixed>|null $data @param array<string,mixed> $values */
+    private function form(?array $data, array $values): Response
+    {
+        return $this->view('tasks/form', [
+            'currentPath' => '/tasks', 'edit' => $data, 'values' => $values,
+            'people' => (new UserRepository($this->app->db()))->options(),
+            'priorities' => TaskService::PRIORITIES,
+        ]);
+    }
+
+    private function today(): string
+    {
+        return (new \DateTimeImmutable('now', new \DateTimeZone((string) $this->app->config('app.timezone'))))->format('Y-m-d');
+    }
+}

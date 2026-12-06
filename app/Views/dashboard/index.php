@@ -31,15 +31,15 @@ $value = static fn (?string $v): string => $v !== null && $v !== '' ? e($v) : '<
 
 <div class="row g-4">
     <div class="col-lg-7">
-        <?php if (can('calendar.use')): ?>
-            <section class="card mb-4" aria-labelledby="actions-title">
-                <h2 class="card-header h6 m-0 d-flex justify-content-between align-items-center" id="actions-title">Mes actions <a class="small fw-normal" href="<?= e(url('/meetings/actions')) ?>">Tout voir</a></h2>
-                <?php if ($myActions === []): ?>
-                    <p class="card-body text-secondary m-0">Aucune action en cours. Les actions décidées en réunion apparaissent ici quand le compte rendu est diffusé.</p>
+        <?php if (can('tasks.use')): ?>
+            <section class="card mb-4" aria-labelledby="tasks-title">
+                <h2 class="card-header h6 m-0 d-flex justify-content-between align-items-center" id="tasks-title">Mes tâches <a class="small fw-normal" href="<?= e(url('/tasks')) ?>">Tout voir</a></h2>
+                <?php if ($myTasks === []): ?>
+                    <p class="card-body text-secondary m-0">Rien à faire pour le moment. Les tâches qu'on vous confie, et les actions décidées en réunion, apparaissent ici.</p>
                 <?php else: ?>
-                    <ul class="kb-actions kb-actions-compact px-3">
-                        <?php foreach ($myActions as $a): ?>
-                            <?= $this->partial('meetings/_action_row', ['a' => $a, 'calendar' => $calendar, 'back' => 'home']) ?>
+                    <ul class="kb-tasks kb-tasks-compact px-3">
+                        <?php foreach ($myTasks as $t): ?>
+                            <?= $this->partial('tasks/_card', ['t' => $t, 'me' => (int) $currentUser['id'], 'back' => '/', 'board' => false]) ?>
                         <?php endforeach; ?>
                     </ul>
                 <?php endif; ?>

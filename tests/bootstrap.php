@@ -38,6 +38,6 @@ foreach (glob($app->config('paths.storage') . '/private/avatars/*.webp') ?: [] a
     unlink($file);
 }
 // Pièces jointes de test du lancement précédent.
-if (is_dir($app->config('paths.storage') . '/private/chat')) {
-    exec('rm -rf ' . escapeshellarg($app->config('paths.storage') . '/private/chat'));
+foreach (['chat', 'tasks'] as $area) {
+    exec('rm -rf ' . escapeshellarg($app->config('paths.storage') . '/private/' . $area));
 }

@@ -25,7 +25,7 @@ $block = function (int $itemId) use ($decisionsBy, $actionsBy, $me, $event, $tod
         $html .= '<ul class="kb-actions kb-actions-compact">';
         foreach ($actionsBy[$itemId] as $a) {
             $a += ['overdue' => $a['status'] === 'open' && $a['due_date'] !== null && $a['due_date'] < $today];
-            $html .= '<li class="kb-action' . ($a['status'] === 'done' ? ' kb-action-done' : '') . '"><div class="kb-action-text"><span class="kb-action-title">' . e($a['title']) . '</span>'
+            $html .= '<li class="kb-action' . ($a['status'] === 'done' ? ' kb-action-done' : '') . '"><div class="kb-action-text"><span class="kb-action-title">' . (!empty($a['linked_task_id']) && ((int) $a['assignee_id'] === $me || (int) $event['organizer_id'] === $me) ? '<a href="' . e(url('/tasks/' . (int) $a['linked_task_id'])) . '">' . e($a['title']) . '</a>' : e($a['title'])) . '</span>'
                 . '<span class="kb-action-meta">' . e($a['assignee_name']) . ($a['due_date'] ? ' · pour le ' . e(date('d/m/Y', strtotime((string) $a['due_date']))) : '') . ($a['status'] === 'done' ? ' · faite' : ($a['overdue'] ? ' · <span class="text-alert fw-semibold">en retard</span>' : '')) . '</span></div>'
                 . ((int) $a['assignee_id'] === $me || (int) $event['organizer_id'] === $me ? $this->partial('meetings/_action_toggle', ['a' => $a, 'back' => 'meeting']) : '')
                 . '</li>';

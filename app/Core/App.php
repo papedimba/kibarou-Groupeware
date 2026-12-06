@@ -9,6 +9,7 @@ use App\Modules\Auth\PasswordResetService;
 use App\Modules\Calendar\EventRepository;
 use App\Modules\Calendar\EventService;
 use App\Modules\Meetings\MeetingService;
+use App\Modules\Tasks\TaskService;
 use App\Modules\Chat\ChannelService;
 use App\Modules\Chat\ChatAttachmentService;
 use App\Modules\Chat\ChatRepository;
@@ -150,7 +151,12 @@ final class App
 
     public function meetings(): MeetingService
     {
-        return $this->service(MeetingService::class, fn () => new MeetingService($this->db(), new EventRepository($this->db()), $this->events(), $this->audit(), $this->notifier()));
+        return $this->service(MeetingService::class, fn () => new MeetingService($this->db(), new EventRepository($this->db()), $this->events(), $this->audit(), $this->notifier(), $this->tasks()));
+    }
+
+    public function tasks(): TaskService
+    {
+        return $this->service(TaskService::class, fn () => new TaskService($this->db(), $this->audit(), $this->notifier(), $this->chatAttachments(), (string) $this->config['app']['timezone']));
     }
 
     public function channels(): ChannelService

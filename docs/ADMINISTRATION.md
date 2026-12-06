@@ -86,6 +86,14 @@ d'un utilisateur ferme ses sessions, pour que ses nouveaux droits s'appliquent t
 - L'organisateur (et le secrétaire de séance qu'il désigne) prépare l'ordre du jour, envoie la convocation, rédige le compte rendu à partir d'une heure avant le début, puis le diffuse. Diffusé, il est verrouillé ; seul l'organisateur peut le rouvrir (noté au journal d'audit).
 - Seuls les participants voient une réunion, administrateur compris. Les comptes rendus en brouillon ne sont visibles que des rédacteurs.
 - Une réunion annulée reste consultable mais n'est plus modifiable ; les actions peuvent toujours être marquées faites.
+- À la diffusion, chaque action devient une tâche (voir ci-dessous) ; « Mes actions » ouvre les tâches issues de réunions.
+
+### Tâches (lot 6a)
+- Menu **Tâches** (permission `tasks.use`, donnée à tous les rôles livrés) : Mes tâches, Confiées, Mon équipe (si l'on encadre quelqu'un), Terminées ; affichage liste ou Kanban.
+- Voient une tâche : son créateur, son responsable, ses observateurs et le responsable hiérarchique du responsable (même équipe que la présence). Personne d'autre, administrateur compris.
+- Créateur et responsable la modifient et changent son état ; seul le créateur change de responsable ou la supprime (journal d'audit). Les autres la lisent et la commentent.
+- Rappel le jour de l'échéance, à partir de 7 h, envoyé par `cron:run`. Les notifications ne contiennent jamais la description ni le texte des commentaires.
+- Pièces jointes des commentaires : mêmes formats et contrôles que la messagerie, stockées dans `storage/private/tasks/`.
 
 ### Salons et salons de service (lot 4c)
 - **Salons** (*Messagerie › Salons*) : ouverts à toute l'entreprise, typiquement un par chantier ou par thème. Chacun les rejoint ou les quitte librement et lit tout l'historique en arrivant. Les alertes y sont coupées par défaut ; chacun peut les activer par l'interrupteur « Alertes » d'une conversation.

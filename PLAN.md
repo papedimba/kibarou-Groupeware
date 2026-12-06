@@ -47,7 +47,8 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 4c. Messagerie : l'organisation | Salons, salons de service, alertes par conversation, accusés de lecture, recherche (indicateur de saisie reporté au lot 10) | ✅ |
 | 5a. Calendrier | Agenda personnel (semaine, mois, liste), invitations et réponses, rappels, séries, disponibilités, export et abonnement iCalendar | ✅ |
 | 5b. Réunions | Convocations, ordre du jour, comptes rendus, décisions, actions (reliées aux tâches au lot 6) | ✅ |
-| 6. Tâches + projets | Tâches, Kanban, commentaires, pièces jointes, historique ; projets, membres, jalons, progression | ⏳ |
+| 6a. Tâches | Tâches, Kanban, commentaires, pièces jointes, historique ; actions de réunion devenues tâches | ✅ |
+| 6b. Projets | Projets, membres, jalons, progression ; tâches rattachées | ⏳ |
 | 7. Documents | Dossiers, versions, permissions, corbeille, téléchargement sécurisé, recherche | ⏳ |
 | 8. Annonces | Ciblage par service, publication différée, expiration, accusés de lecture | ⏳ |
 | 9. Workflows | Définitions configurables (étapes, validateurs), demandes, historique ; modèles congé, matériel, véhicule, informatique | ⏳ |
@@ -138,3 +139,10 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Tests : 293 PHPUnit ; parcours Playwright `tests/e2e/meetings.js` (ordinateur et téléphone, impression, cibles 44 px).
 - Relecture finale indépendante : 1 point important (actions des séances précédentes visibles en brouillon ou par une personne non invitée à ces séances) et 4 mineurs ; tous corrigés sauf celui accepté ci-dessus.
 - Aussi : l'anti double envoi garde la valeur du bouton cliqué ; avatar à initiales non étiré dans les listes de participants.
+
+### Lot 6a — Tâches — 06/12/2026
+- Conception : `docs/superpowers/specs/2026-12-06-taches-6a-design.md` (approuvée avec les deux choix proposés : le responsable hiérarchique lit et commente les tâches de son équipe ; une tâche se confie à tout collègue actif) ; plan : `docs/superpowers/plans/2026-12-06-lot6a-taches.md`.
+- Livré (migration 0013) : tâches (responsable, échéance, priorité, état, observateurs), onglets Mes tâches / Confiées / Mon équipe / Terminées, liste regroupée par échéance et Kanban (glisser-déposer par la poignée, souris et doigt, ou menu « Déplacer »), commentaires avec pièces jointes (stockage de la messagerie), historique, rappel du jour à 7 h (`cron:run`), encart « Mes tâches » de l'accueil.
+- Réunions : à la diffusion, chaque action devient une tâche (rediffusion = mise à jour, pas de doublon) ; « Fait » sur la réunion et état de la tâche restent identiques ; « Mes actions » mène aux tâches issues de réunions ; actions déjà diffusées converties par la migration.
+- Choix : pas d'ordre manuel dans une colonne (tri par échéance puis priorité) ; bascule Liste/Kanban mémorisée pour la session.
+- Tests : 301 PHPUnit ; parcours Playwright `tests/e2e/tasks.js` (création, glisser-déposer, menu, commentaire avec photo sur téléphone, terminer, historique) et `meetings.js` adapté.

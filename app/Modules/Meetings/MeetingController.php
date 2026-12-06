@@ -21,8 +21,7 @@ final class MeetingController extends Controller
 
     public function actions(Request $request): Response
     {
-        return $this->view('meetings/actions', ['currentPath' => '/meetings', 'tab' => 'actions', 'calendar' => $this->app->events(),
-            'actions' => $this->app->meetings()->myActions((int) $this->user()['id'])]);
+        return $this->redirect('/tasks?source=meeting'); // les actions de réunion sont des tâches (lot 6a)
     }
 
     public function decisions(Request $request): Response
@@ -121,7 +120,7 @@ final class MeetingController extends Controller
         $done = $request->str('done') === '1';
         $eventId = $this->app->meetings()->setActionDone($this->user(), $this->id($request), $done);
         $from = $request->int('from'); // page de réunion d'où l'on vient (l'action peut venir d'une occurrence précédente)
-        $back = $request->str('back') === 'meeting' ? '/meetings/' . ($from ?: $eventId) : ($request->str('back') === 'home' ? '/' : '/meetings/actions');
+        $back = $request->str('back') === 'meeting' ? '/meetings/' . ($from ?: $eventId) : '/tasks?source=meeting';
         return $this->redirect($back, $done ? 'Action marquée comme faite.' : 'Action rouverte.');
     }
 }

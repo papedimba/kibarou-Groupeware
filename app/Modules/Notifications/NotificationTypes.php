@@ -23,7 +23,10 @@ final class NotificationTypes
         'calendar.response' => ['label' => 'Réponse à mon invitation', 'email' => 'digest', 'browser' => false, 'mandatory' => false],
         'meeting.convened' => ['label' => 'Convocation à une réunion', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
         'meeting.minutes' => ['label' => 'Compte rendu de réunion diffusé', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
-        'meeting.action' => ['label' => 'Action qui m\'est confiée', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
+        'task.assigned' => ['label' => 'Tâche qui m\'est confiée', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
+        'task.comment' => ['label' => 'Commentaire sur une tâche', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
+        'task.done' => ['label' => 'Tâche terminée', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
+        'task.due' => ['label' => 'Tâche à rendre aujourd\'hui', 'email' => 'off', 'browser' => true, 'mandatory' => false],
     ];
 
     /** @return array<string,array{label:string,email:string,browser:bool,mandatory:bool}> */

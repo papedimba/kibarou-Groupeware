@@ -51,12 +51,13 @@ final class MeetingPagesTest extends IntegrationTestCase
         $this->post('/logout');
         $this->login('bob@kibarou.test', 'Motdepasse123');
         $this->assertStringContainsString('Prévenir les équipes', $this->get('/')->body);
-        $this->assertStringContainsString('Prévenir les équipes', $this->get('/meetings/actions')->body);
+        $this->assertRedirect($this->get('/meetings/actions'), '/tasks?source=meeting');
+        $this->assertStringContainsString('Prévenir les équipes', $this->get('/tasks', ['source' => 'meeting'])->body);
         $this->assertStringContainsString('Travailler le samedi matin', $this->get('/meetings/decisions', ['q' => 'samedi'])->body);
         $this->assertStringContainsString('Comité de chantier', $this->get('/meetings', ['tab' => 'upcoming'])->body);
         $this->assertStringNotContainsString('Rouvrir le compte rendu', $this->get("/meetings/$id")->body);
         $action = (int) $this->app->db()->value('SELECT id FROM meeting_actions WHERE event_id = ?', [$id]);
-        $this->assertRedirect($this->post("/meetings/actions/$action", ['done' => '1']), '/meetings/actions');
+        $this->assertRedirect($this->post("/meetings/actions/$action", ['done' => '1']), '/tasks?source=meeting');
         $this->assertSame('done', $this->app->db()->value('SELECT status FROM meeting_actions WHERE id = ?', [$action]));
         $this->assertSame(403, $this->post("/meetings/$id/agenda", ['version' => '9', 'items' => []])->status);
     }

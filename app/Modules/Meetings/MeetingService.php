@@ -10,6 +10,7 @@ use App\Core\ValidationException;
 use App\Modules\Calendar\EventRepository;
 use App\Modules\Calendar\EventService;
 use App\Modules\Notifications\Notifier;
+use App\Modules\Tasks\TaskService;
 use App\Services\AuditLogger;
 
 /**
@@ -27,6 +28,7 @@ final class MeetingService
         private readonly EventService $calendar,
         private readonly AuditLogger $audit,
         private readonly Notifier $notifier,
+        private readonly TaskService $tasks,
     ) {
     }
 
@@ -73,7 +75,9 @@ final class MeetingService
             ),
             'decisions' => $this->db->fetchAll('SELECT * FROM meeting_decisions WHERE event_id = ? ORDER BY id', [$eventId]),
             'actions' => $this->db->fetchAll(
-                "SELECT a.*, CONCAT(u.first_name, ' ', u.last_name) AS assignee_name FROM meeting_actions a JOIN users u ON u.id = a.assignee_id
+                "SELECT a.*, CONCAT(u.first_name, ' ', u.last_name) AS assignee_name,
+                        (SELECT t.id FROM tasks t WHERE t.meeting_action_id = a.id AND t.deleted_at IS NULL) AS linked_task_id
+                 FROM meeting_actions a JOIN users u ON u.id = a.assignee_id
                  WHERE a.event_id = ? ORDER BY a.id",
                 [$eventId],
             ),
@@ -257,6 +261,7 @@ final class MeetingService
                     }
                 }
                 foreach (array_diff($existing, $kept) as $gone) {
+                    $this->tasks->forgetMeetingAction($gone);
                     $this->db->run('DELETE FROM meeting_actions WHERE id = ?', [$gone]);
                 }
             }
@@ -271,19 +276,16 @@ final class MeetingService
             throw new ValidationException(['minutes' => 'La réunion n\'a pas encore commencé.']);
         }
         $republish = $meeting['published_at'] !== null;
-        $actions = $this->db->transaction(function () use ($eventId, $version, $actor, $meeting) {
+        $this->db->transaction(function () use ($eventId, $version, $actor, $meeting, $event) {
             $this->bumpVersion($eventId, ['version' => $version], $actor, $meeting);
             $this->db->update('meetings', ['minutes_status' => 'published', 'published_at' => now_utc(), 'published_by' => $actor['id']], ['event_id' => $eventId]);
-            $rows = $this->db->fetchAll('SELECT id, title, assignee_id FROM meeting_actions WHERE event_id = ? AND notified_at IS NULL', [$eventId]);
             $this->db->run('UPDATE meeting_actions SET notified_at = UTC_TIMESTAMP() WHERE event_id = ? AND notified_at IS NULL', [$eventId]);
-            return $rows;
+            // Chaque action devient une tâche (ou met la sienne à jour) ; le responsable est prévenu par la tâche.
+            foreach ($this->db->fetchAll('SELECT * FROM meeting_actions WHERE event_id = ? ORDER BY id', [$eventId]) as $a) {
+                $this->tasks->fromMeetingAction($actor, $a, $event);
+            }
         });
         $this->notifyParticipants($actor, $eventId, 'meeting.minutes', ($republish ? 'Compte rendu mis à jour : ' : 'Compte rendu : ') . $event['title'] . ' — ' . $this->calendar->when($event));
-        foreach ($actions as $a) {
-            if ((int) $a['assignee_id'] !== (int) $actor['id']) {
-                $this->notifier->notify((int) $a['assignee_id'], 'meeting.action', 'Action : ' . $a['title'] . ' (' . $event['title'] . ')', '/meetings/actions', null, (int) $actor['id']);
-            }
-        }
         $this->audit->log((int) $actor['id'], 'meeting.minutes_published', 'event', $eventId);
     }
 
@@ -310,29 +312,15 @@ final class MeetingService
         if ($a === null || ((int) $a['assignee_id'] !== $me && (int) $a['organizer_id'] !== $me)) {
             throw new HttpException(404);
         }
-        $this->db->update('meeting_actions', $done
-            ? ['status' => 'done', 'done_at' => now_utc(), 'done_by' => $me, 'updated_at' => now_utc()]
-            : ['status' => 'open', 'done_at' => null, 'done_by' => null, 'updated_at' => now_utc()], ['id' => $actionId]);
-        return (int) $a['event_id'];
-    }
-
-    /**
-     * Mes actions : ouvertes (en retard d'abord, puis par échéance, sans échéance ensuite), puis les 50 dernières faites.
-     * `can_open` : je participe encore à la réunion.
-     * @return list<array<string,mixed>>
-     */
-    public function myActions(int $userId, ?int $limit = null): array
-    {
-        $today = (new \DateTimeImmutable('now', $this->calendar->timezone()))->format('Y-m-d');
-        $select = "SELECT a.*, e.title AS meeting_title, e.start_at, e.start_date, e.all_day, (a.status = 'open' AND a.due_date < ?) AS overdue,
-                (SELECT COUNT(*) FROM event_participants p WHERE p.event_id = a.event_id AND p.user_id = a.assignee_id) AS can_open
-            FROM meeting_actions a JOIN events e ON e.id = a.event_id JOIN meetings m ON m.event_id = a.event_id
-            WHERE a.assignee_id = ? AND (m.minutes_status = 'published' OR a.notified_at IS NOT NULL)";
-        $open = $this->db->fetchAll("$select AND a.status = 'open' ORDER BY a.due_date IS NULL, a.due_date, a.id" . ($limit ? ' LIMIT ' . $limit : ''), [$today, $userId]);
-        if ($limit !== null) {
-            return $open;
+        $taskId = $this->tasks->taskForAction($actionId);
+        if ($taskId !== null) {
+            $this->tasks->applyStatus($taskId, $done ? 'done' : 'todo', $actor); // la tâche fait foi et recopie l'état sur l'action
+        } else {
+            $this->db->update('meeting_actions', $done
+                ? ['status' => 'done', 'done_at' => now_utc(), 'done_by' => $me, 'updated_at' => now_utc()]
+                : ['status' => 'open', 'done_at' => null, 'done_by' => null, 'updated_at' => now_utc()], ['id' => $actionId]);
         }
-        return [...$open, ...$this->db->fetchAll("$select AND a.status = 'done' ORDER BY a.done_at DESC LIMIT 50", [$today, $userId])];
+        return (int) $a['event_id'];
     }
 
     /** Registre : décisions des comptes rendus diffusés des réunions dont je suis participant. @return list<array<string,mixed>> */

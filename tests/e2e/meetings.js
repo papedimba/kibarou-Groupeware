@@ -93,16 +93,21 @@ async function smallTargets(p) {
   const p2 = await phone.newPage();
   p2.on('pageerror', e => problems.push(e.message));
   await login(p2, base, process.env.KB_DEMO_EMAIL, process.env.KB_DEMO_PASSWORD);
-  await p2.goto(base + '/meetings/actions');
-  const row = p2.locator('.kb-action', { hasText: title });
-  await row.waitFor();
+  // L'action diffusée est devenue une tâche : on l'ouvre depuis la réunion et on la termine.
+  await p2.goto(base + '/tasks?source=meeting');
+  await p2.locator('.kb-task', { hasText: 'Commander des casques' }).first().waitFor();
   const noScroll = await p2.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   assert.ok(noScroll, 'pas de défilement horizontal sur téléphone');
   const small = await smallTargets(p2);
   assert.deepStrictEqual(small, [], 'cibles tactiles ≥ 44 px');
   if (shots) await p2.screenshot({ path: shots + '/actions-phone.png', fullPage: true });
-  await row.locator('button:has-text("Fait")').click();
-  await p2.waitForSelector('text=Action marquée comme faite');
+  await p2.goto(base + '/meetings/' + id);
+  await p2.click('.kb-action-title a:has-text("Commander des casques")');
+  await p2.waitForURL(/\/tasks\/\d+$/);
+  await p2.click('.kb-task-states button[value=done]');
+  await p2.waitForSelector('text=Tâche : terminée');
+  await p2.goto(base + '/meetings/' + id);
+  assert.ok(await p2.locator('.kb-action-done', { hasText: 'Commander des casques' }).count() > 0, 'action faite côté réunion');
   await p2.goto(base + '/meetings/' + id + '/minutes');
   assert.ok(await p2.locator('text=Le compte rendu est diffusé').count() > 0);
   await p2.goto(base + '/meetings/' + id);
