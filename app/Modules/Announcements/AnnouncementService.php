@@ -46,7 +46,7 @@ final class AnnouncementService
     }
 
     /**
-     * Services que la personne peut viser : tous (direction), ou ceux qu'elle dirige et le sien, sous-services compris.
+     * Services que la personne peut viser : tous (direction), ou ceux qu'elle dirige (à défaut le sien), sous-services compris.
      * @param array<string,mixed> $user @return array<int,string> id => nom
      */
     public function targetable(array $user): array
@@ -60,9 +60,9 @@ final class AnnouncementService
             return [];
         }
         $roots = array_map('intval', array_column($this->db->fetchAll('SELECT id FROM departments WHERE manager_user_id = ?', [$user['id']]), 'id'));
-        $own = (int) $this->db->value('SELECT department_id FROM users WHERE id = ?', [$user['id']]);
-        if ($own > 0) {
-            $roots[] = $own;
+        if ($roots === []) {
+            $own = (int) $this->db->value('SELECT department_id FROM users WHERE id = ?', [$user['id']]);
+            $roots = $own > 0 ? [$own] : [];
         }
         return array_intersect_key($names, array_flip($this->subtree($roots)));
     }
@@ -211,8 +211,9 @@ final class AnnouncementService
         }
         $published = $existing !== null && $existing['status'] === 'published';
         $data = $this->validate($user, $input, $published);
-        $remove = $id !== null ? array_map('intval', (array) ($input['remove_files'] ?? [])) : [];
-        $keep = $id !== null ? (int) $this->db->value('SELECT COUNT(*) FROM announcement_attachments WHERE announcement_id = ?', [$id]) - count($remove) : 0;
+        $current = $id !== null ? array_map('intval', array_column($this->db->fetchAll('SELECT id FROM announcement_attachments WHERE announcement_id = ?', [$id]), 'id')) : [];
+        $remove = array_values(array_intersect($current, array_map('intval', (array) ($input['remove_files'] ?? []))));
+        $keep = count($current) - count($remove);
         $uploads = array_values(array_filter($uploads, static fn ($f) => ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE));
         if ($keep + count($uploads) > self::MAX_FILES) {
             throw new ValidationException(['files' => 'Au plus ' . self::MAX_FILES . ' pièces jointes par annonce.']);
@@ -268,7 +269,7 @@ final class AnnouncementService
             $this->publish($id);
         } elseif ($published && $data['important'] && !(int) $existing['important']) {
             // Devenue importante : tout le public doit maintenant confirmer.
-            $this->notifyRecipients($id, 'announcement.important', 'Annonce importante à confirmer : ' . $this->short($data['title']), (int) $user['id']);
+            $this->notifyRecipients($id, 'announcement.important', 'Annonce importante à confirmer : ' . $this->short($data['title']), (int) $user['id'], (int) $existing['author_id']);
         }
         return $id;
     }
@@ -279,9 +280,11 @@ final class AnnouncementService
         $a = $this->managed($user, $id);
         if ($a['status'] === 'draft' || $a['status'] === 'scheduled') {
             $files = $this->db->fetchAll('SELECT * FROM announcement_attachments WHERE announcement_id = ?', [$id]);
-            $this->db->run('DELETE FROM announcements WHERE id = ?', [$id]);
-            $this->files->deleteFiles($files);
-            return;
+            // Condition sur le statut : si cron:run l'a publiée entre-temps, on la retire au lieu de la supprimer.
+            if ($this->db->run("DELETE FROM announcements WHERE id = ? AND status IN ('draft', 'scheduled') AND published_at IS NULL", [$id])->rowCount() === 1) {
+                $this->files->deleteFiles($files);
+                return;
+            }
         }
         $this->db->update('announcements', ['status' => 'withdrawn', 'pinned' => 0, 'updated_at' => now_utc()], ['id' => $id]);
         $this->audit->log((int) $user['id'], 'announcement.withdrawn', 'announcement', $id, ['title' => $a['title']]);
@@ -294,17 +297,17 @@ final class AnnouncementService
         if ($a['status'] !== 'published' || ($a['expires_at'] !== null && $a['expires_at'] <= now_utc())) {
             throw new ValidationException(['remind' => 'Seule une annonce en cours peut être relancée.']);
         }
-        if ($a['reminded_at'] !== null && strtotime($a['reminded_at'] . ' UTC') > time() - 86400) {
+        // Verrou en une requête : deux clics rapprochés n'envoient qu'une relance.
+        if ($this->db->run('UPDATE announcements SET reminded_at = UTC_TIMESTAMP() WHERE id = ? AND (reminded_at IS NULL OR reminded_at <= UTC_TIMESTAMP() - INTERVAL 1 DAY)', [$id])->rowCount() !== 1) {
             throw new ValidationException(['remind' => 'Une relance a déjà été envoyée il y a moins de 24 heures.']);
         }
         $late = array_map('intval', array_column($this->db->fetchAll(
-            'SELECT user_id FROM announcement_recipients WHERE announcement_id = ? AND ' . ((int) $a['important'] ? 'acknowledged_at IS NULL' : 'read_at IS NULL'), [$id]), 'user_id'));
-        $this->db->update('announcements', ['reminded_at' => now_utc()], ['id' => $id]);
+            "SELECT r.user_id FROM announcement_recipients r JOIN users u ON u.id = r.user_id
+             WHERE r.announcement_id = ? AND u.status = 'active' AND u.deleted_at IS NULL AND r.user_id <> ? AND r." . ((int) $a['important'] ? 'acknowledged_at IS NULL' : 'read_at IS NULL'),
+            [$id, $user['id']]), 'user_id'));
         foreach ($late as $uid) {
-            if ($uid !== (int) $user['id']) {
-                $this->notifier->notify($uid, 'announcement.reminder', 'Rappel : ' . ((int) $a['important'] ? 'annonce à confirmer' : 'annonce à lire') . ' — ' . $this->short($a['title']),
-                    '/announcements/' . $id, null, (int) $user['id']);
-            }
+            $this->notifier->notify($uid, 'announcement.reminder', 'Rappel : ' . ((int) $a['important'] ? 'annonce à confirmer' : 'annonce à lire') . ' — ' . $this->short($a['title']),
+                '/announcements/' . $id, null, (int) $user['id']);
         }
         return count($late);
     }
@@ -315,17 +318,20 @@ final class AnnouncementService
     public function runScheduled(): array
     {
         $count = ['published' => 0, 'added' => 0];
-        foreach ($this->db->fetchAll("SELECT id FROM announcements WHERE status = 'scheduled' AND publish_at <= UTC_TIMESTAMP()") as $row) {
+        foreach ($this->db->fetchAll("SELECT id FROM announcements
+                                      WHERE (status = 'scheduled' AND publish_at <= UTC_TIMESTAMP()) OR (status = 'published' AND published_at IS NULL)") as $row) {
             if ($this->publish((int) $row['id'])) {
                 $count['published']++;
             }
         }
         foreach ($this->db->fetchAll("SELECT id, title, important, author_id, published_at FROM announcements
-                                      WHERE status = 'published' AND (expires_at IS NULL OR expires_at > UTC_TIMESTAMP())") as $a) {
+                                      WHERE status = 'published' AND published_at IS NOT NULL AND (expires_at IS NULL OR expires_at > UTC_TIMESTAMP())") as $a) {
             $new = array_diff($this->audienceIds((int) $a['id']), $this->recipientIds((int) $a['id']));
             foreach ($new as $uid) {
-                $this->db->run('INSERT IGNORE INTO announcement_recipients (announcement_id, user_id) VALUES (?, ?)', [$a['id'], $uid]);
-                if (strtotime($a['published_at'] . ' UTC') > time() - 7 * 86400) {
+                if ($this->db->run('INSERT IGNORE INTO announcement_recipients (announcement_id, user_id) VALUES (?, ?)', [$a['id'], $uid])->rowCount() !== 1) {
+                    continue;
+                }
+                if ($uid !== (int) $a['author_id'] && strtotime($a['published_at'] . ' UTC') > time() - 7 * 86400) {
                     $this->notifyOne($uid, (int) $a['id'], (string) $a['title'], (bool) (int) $a['important'], $a['author_id'] !== null ? (int) $a['author_id'] : null);
                 }
                 $count['added']++;
@@ -372,10 +378,10 @@ final class AnnouncementService
             ($important ? 'Annonce importante à confirmer : ' : 'Nouvelle annonce : ') . $this->short($title), '/announcements/' . $id, null, $author);
     }
 
-    private function notifyRecipients(int $id, string $type, string $title, int $actor): void
+    private function notifyRecipients(int $id, string $type, string $title, int $actor, int $author): void
     {
         foreach ($this->recipientIds($id) as $uid) {
-            if ($uid !== $actor) {
+            if ($uid !== $actor && $uid !== $author) {
                 $this->notifier->notify($uid, $type, $title, '/announcements/' . $id, null, $actor);
             }
         }
@@ -408,7 +414,7 @@ final class AnnouncementService
         $rows = $this->db->fetchAll(
             "SELECT r.read_at, r.acknowledged_at, u.id, u.first_name, u.last_name, d.name AS department
              FROM announcement_recipients r JOIN users u ON u.id = r.user_id LEFT JOIN departments d ON d.id = u.department_id
-             WHERE r.announcement_id = ? ORDER BY u.last_name, u.first_name",
+             WHERE r.announcement_id = ? AND u.status = 'active' AND u.deleted_at IS NULL ORDER BY u.last_name, u.first_name",
             [$a['id']],
         );
         $read = array_filter($rows, static fn ($r) => $r['read_at'] !== null);
@@ -479,8 +485,8 @@ final class AnnouncementService
         $tz = new \DateTimeZone($this->timezone);
         $expires = null;
         if (trim((string) ($input['expires'] ?? '')) !== '') {
-            $date = \DateTimeImmutable::createFromFormat('!Y-m-d', (string) $input['expires'], $tz);
-            if ($date === false) {
+            $date = $this->strictDate('!Y-m-d', 'Y-m-d', (string) $input['expires'], $tz);
+            if ($date === null) {
                 $errors['expires'] = 'Date d\'expiration invalide.';
             } else {
                 // Expire à la fin du jour choisi, heure locale.
@@ -510,8 +516,8 @@ final class AnnouncementService
             if (($input['action'] ?? 'draft') === 'publish') {
                 $status = 'published';
                 if (($input['when'] ?? 'now') === 'later') {
-                    $at = \DateTimeImmutable::createFromFormat('Y-m-d\TH:i', (string) ($input['publish_at'] ?? ''), $tz);
-                    if ($at === false) {
+                    $at = $this->strictDate('Y-m-d\TH:i', 'Y-m-d\TH:i', (string) ($input['publish_at'] ?? ''), $tz);
+                    if ($at === null) {
                         $errors['publish_at'] = 'Indiquez la date et l\'heure de publication.';
                     } else {
                         $publishAt = $at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
@@ -532,6 +538,13 @@ final class AnnouncementService
         }
         return ['title' => $title, 'body' => $body, 'important' => !empty($input['important']) ? 1 : 0, 'pinned' => !empty($input['pinned']) ? 1 : 0,
             'audience' => $audience, 'departments' => $departments, 'status' => $status, 'publish_at' => $publishAt, 'expires_at' => $expires];
+    }
+
+    /** Refuse les dates que PHP « corrige » (30 février → 2 mars). */
+    private function strictDate(string $format, string $check, string $value, \DateTimeZone $tz): ?\DateTimeImmutable
+    {
+        $d = \DateTimeImmutable::createFromFormat($format, $value, $tz);
+        return $d !== false && $d->format($check) === $value ? $d : null;
     }
 
     private function short(string $text): string

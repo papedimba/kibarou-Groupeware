@@ -158,6 +158,55 @@ final class AnnouncementServiceTest extends IntegrationTestCase
         $this->assertSame([$draft], array_map('intval', array_column($this->ann->list($this->u($this->ouvrier), 'current', 'note'), 'id')), 'recherche');
     }
 
+    public function testReviewFixes(): void
+    {
+        $db = $this->app->db();
+        // Chef rattaché au service parent mais qui ne dirige que le sous-service : seulement ce sous-service.
+        $sub = $this->createUser('sub@kibarou.test', ['chef_service'], 'Motdepasse123', ['department_id' => $this->travaux]);
+        $db->update('departments', ['manager_user_id' => $sub], ['id' => $this->chantier]);
+        $this->assertSame([$this->chantier], array_keys($this->ann->targetable($this->u($sub))));
+
+        // Dates impossibles refusées.
+        try {
+            $this->save($this->dir, ['audience' => 'all', 'expires' => '2099-02-30']);
+            $this->fail('date impossible');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('expires', $e->errors);
+        }
+
+        // Publication restée sans public (échec après enregistrement) : reprise par cron:run, notifiée une seule fois.
+        $id = $this->save($this->dir, ['audience' => 'departments', 'departments' => [$this->travaux], 'action' => 'draft']);
+        $db->update('announcements', ['status' => 'published'], ['id' => $id]);
+        $this->assertSame(['published' => 1, 'added' => 0], $this->ann->runScheduled());
+        $this->assertSame([$this->chef, $this->ouvrier, $sub], $this->notified('announcement.published'));
+
+        // Faux identifiants de pièces jointes à retirer : la limite de 5 tient.
+        $tmp = [];
+        for ($i = 0; $i < 6; $i++) {
+            $tmp[$i] = tempnam(sys_get_temp_dir(), 'kba');
+            file_put_contents($tmp[$i], "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+        }
+        try {
+            $this->ann->save($this->u($this->dir), $id, ['title' => 'T', 'body' => 'B', 'remove_files' => [999991, 999992, 999993]],
+                array_map(static fn ($t) => ['name' => 'a.pdf', 'tmp_name' => $t, 'error' => UPLOAD_ERR_OK, 'size' => 40], $tmp));
+            $this->fail('limite de pièces jointes');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('files', $e->errors);
+        }
+
+        // Passage en importante par la direction : ni l'auteur ni l'acteur ne sont notifiés.
+        $chefAnn = $this->save($this->chef, ['audience' => 'departments', 'departments' => [$this->chantier]]);
+        $this->save($this->dir, ['important' => '1', 'title' => 'Casque'], $chefAnn);
+        $this->assertSame([$this->ouvrier], $this->notified('announcement.important'));
+
+        // Compte désactivé : sort du suivi et des relances ; relance unique même en double clic.
+        $db->update('users', ['status' => 'disabled'], ['id' => $this->ouvrier]);
+        $this->assertSame(0, $this->ann->show($this->u($this->chef), $chefAnn)['tracking']['total']);
+        $this->assertSame(0, $this->ann->remind($this->u($this->chef), $chefAnn));
+        $this->expectValidation(fn () => $this->ann->remind($this->u($this->chef), $chefAnn));
+
+    }
+
     private function expectValidation(callable $fn): void
     {
         try {
