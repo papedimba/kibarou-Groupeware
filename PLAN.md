@@ -201,3 +201,4 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
   réunions sans filtre correspondant) ; mineurs traités (comptages en une requête, demandes renvoyées comptées, libellé « À faire » aligné sur
   la liste, double icône sur les fiches avec photo, libellés courts et impression du bandeau, onglets qui reviennent à la ligne sur ordinateur).
 - Tests : 335 PHPUnit (dont `PageDesignTest`) ; Playwright `tests/e2e/pages.js` (26 pages, ordinateur et téléphone) et tous les parcours existants.
+- Photo du bandeau de l'accueil (07/12) : façade du siège, `public/assets/img/home-hero.webp` (1600 × 536, 92 Ko) ; voile plus marqué sur téléphone et bouton du statut assombri pour rester lisibles.
