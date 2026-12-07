@@ -23,11 +23,23 @@ final class AnnouncementController extends Controller
         if (!isset($tabs[$tab])) {
             $tab = 'current';
         }
+        // Compteurs et filtres calculés sur la même liste « En cours » : le chiffre correspond toujours à la liste filtrée.
+        $current = $this->service()->list($this->user(), 'current');
+        $mine = static fn (array $a): bool => $a['status'] === 'published' && (int) $a['is_recipient'] === 1;
+        $filters = [
+            'unread' => static fn (array $a): bool => $mine($a) && $a['read_at'] === null,
+            'confirm' => static fn (array $a): bool => $mine($a) && (int) $a['important'] === 1 && $a['acknowledged_at'] === null,
+        ];
+        $show = $tab === 'current' && isset($filters[$request->str('show')]) ? $request->str('show') : '';
+        $items = $tab === 'current' && $request->str('q') === '' ? $current : $this->service()->list($this->user(), $tab, $request->str('q'));
+        if ($show !== '') {
+            $items = array_values(array_filter($items, $filters[$show]));
+        }
         return $this->view('announcements/index', ['currentPath' => '/announcements', 'tab' => $tab, 'tabs' => $tabs, 'q' => $request->str('q'),
-            'items' => $this->service()->list($this->user(), $tab, $request->str('q')), 'canPublish' => $canPublish,
+            'items' => $items, 'canPublish' => $canPublish, 'show' => $show,
             'counters' => [
-                ['n' => $this->service()->unreadCount((int) $this->user()['id']), 'label' => 'Annonces non lues', 'short' => 'Non lues', 'url' => '/announcements', 'icon' => 'mail', 'tone' => 'orange'],
-                ['n' => count($this->service()->forDashboard($this->user())['pending']), 'label' => 'Importantes à confirmer', 'short' => 'À confirmer', 'url' => '/announcements', 'icon' => 'badge-alert', 'tone' => 'red'],
+                ['n' => count(array_filter($current, $filters['unread'])), 'label' => 'Annonces non lues', 'short' => 'Non lues', 'url' => '/announcements?show=unread', 'icon' => 'mail', 'tone' => 'orange'],
+                ['n' => count(array_filter($current, $filters['confirm'])), 'label' => 'Importantes à confirmer', 'short' => 'À confirmer', 'url' => '/announcements?show=confirm', 'icon' => 'badge-alert', 'tone' => 'red'],
             ]]);
     }
 

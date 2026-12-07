@@ -22,13 +22,15 @@ final class WorkflowController extends Controller
         if ($this->app->rbac()->can($user, 'workflows.oversee')) {
             $tabs['all'] = 'Toutes';
         }
-        $tab = isset($tabs[$request->str('tab')]) ? $request->str('tab') : ($this->service()->todoCount($user) > 0 && $request->str('tab') === '' ? 'todo' : 'mine');
-        $status = isset(self::STATUSES[$request->str('status')]) ? $request->str('status') : '';
         $todo = $this->service()->todoCount($user);
+        $tab = isset($tabs[$request->str('tab')]) ? $request->str('tab') : ($todo > 0 && $request->str('tab') === '' ? 'todo' : 'mine');
+        $status = isset(self::STATUSES[$request->str('status')]) ? $request->str('status') : '';
+        $mine = $this->service()->myCounts((int) $user['id']);
         $counters = array_values(array_filter([
             $todo > 0 ? ['n' => $todo, 'label' => 'À valider', 'url' => '/workflows?tab=todo', 'icon' => 'stamp', 'tone' => 'violet'] : null,
-            ['n' => count($this->service()->list($user, 'mine', 'pending')), 'label' => 'Mes demandes en attente', 'short' => 'En attente', 'url' => '/workflows?tab=mine&status=pending', 'icon' => 'hourglass', 'tone' => 'orange'],
-            ['n' => count($this->service()->list($user, 'mine', 'approved')), 'label' => 'Mes demandes approuvées', 'short' => 'Approuvées', 'url' => '/workflows?tab=mine&status=approved', 'icon' => 'circle-check', 'tone' => 'green'],
+            ($mine['returned'] ?? 0) > 0 ? ['n' => $mine['returned'], 'label' => 'Mes demandes à compléter', 'short' => 'À compléter', 'url' => '/workflows?tab=mine&status=returned', 'icon' => 'file-pen-line', 'tone' => 'red'] : null,
+            ['n' => $mine['pending'] ?? 0, 'label' => 'Mes demandes en attente', 'short' => 'En attente', 'url' => '/workflows?tab=mine&status=pending', 'icon' => 'hourglass', 'tone' => 'orange'],
+            ['n' => $mine['approved'] ?? 0, 'label' => 'Mes demandes approuvées', 'short' => 'Approuvées', 'url' => '/workflows?tab=mine&status=approved', 'icon' => 'circle-check', 'tone' => 'green'],
         ]));
         return $this->view('workflows/index', ['currentPath' => '/workflows', 'tab' => $tab, 'tabs' => $tabs, 'status' => $status, 'statuses' => self::STATUSES,
             'items' => $this->service()->list($user, $tab, $status), 'counters' => $counters, 'tabCounts' => ['todo' => $todo]]);

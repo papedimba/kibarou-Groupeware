@@ -22,7 +22,7 @@ final class PageDesignTest extends IntegrationTestCase
 
         $body = $this->get('/tasks')->body;
         $this->assertStringContainsString('kb-page-title kb-band"><span class="kb-tone kb-tone-red kb-page-icon" aria-hidden="true"><i data-lucide="list-checks">', $body, 'icône du module');
-        foreach (['En retard' => 1, 'À faire aujourd\'hui' => 1, 'Tâches en cours' => 3] as $label => $n) {
+        foreach (['En retard' => 1, 'À faire aujourd\'hui' => 1, 'Tâches à faire' => 3] as $label => $n) {
             $this->assertMatchesRegularExpression('#<span class="visually-hidden">' . $n . ' </span></strong><span class="kb-counter-label"><span class="kb-long">' . preg_quote(e($label), '#') . '<#', $body, $label);
         }
         $this->assertStringContainsString('Mes tâches<span class="kb-tab-n">(3)</span>', $body);
@@ -61,5 +61,23 @@ final class PageDesignTest extends IntegrationTestCase
         $wf = $this->get('/workflows')->body;
         $this->assertStringNotContainsString('<span class="kb-long">À valider</span>', $wf);
         $this->assertStringContainsString('<span class="kb-long">Mes demandes en attente</span>', $wf);
+    }
+
+    public function testAnnouncementCountersFilterTheList(): void
+    {
+        $db = $this->app->db();
+        $dir = $this->createUser('dir@kibarou.test', ['directeur']);
+        $this->createUser('ouvrier@kibarou.test', ['collaborateur'], 'Motdepasse123');
+        $author = $db->fetch('SELECT * FROM users WHERE id = ?', [$dir]);
+        foreach (['Consigne casque' => '1', 'Pot de fin d\'année' => ''] as $title => $important) {
+            $this->app->announcements()->save($author, null, ['title' => $title, 'body' => 'Texte.', 'audience' => 'all', 'important' => $important, 'action' => 'publish', 'when' => 'now'], []);
+        }
+        $this->login('ouvrier@kibarou.test', 'Motdepasse123');
+        $body = $this->get('/announcements')->body;
+        $this->assertMatchesRegularExpression('#visually-hidden">2 </span></strong><span class="kb-counter-label"><span class="kb-long">Annonces non lues<#', $body);
+        $this->assertMatchesRegularExpression('#visually-hidden">1 </span></strong><span class="kb-counter-label"><span class="kb-long">Importantes à confirmer<#', $body);
+        $confirm = $this->get('/announcements', ['show' => 'confirm'])->body;
+        $this->assertStringContainsString('Consigne casque', $confirm);
+        $this->assertStringNotContainsString(e('Pot de fin d\'année'), $confirm);
     }
 }

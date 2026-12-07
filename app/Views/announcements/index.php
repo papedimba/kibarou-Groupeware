@@ -1,5 +1,5 @@
 <?php
-/** @var string $tab @var array<string,string> $tabs @var string $q @var list<array<string,mixed>> $items @var bool $canPublish @var list<array<string,mixed>> $counters */
+/** @var string $tab @var array<string,string> $tabs @var string $q @var list<array<string,mixed>> $items @var bool $canPublish @var list<array<string,mixed>> $counters @var string $show */
 $this->layout('layouts/app', ['title' => 'Annonces', 'breadcrumbs' => [['Annonces', null]]]);
 $states = ['draft' => ['Brouillon', 'kb-badge-muted'], 'scheduled' => ['Programmée', 'kb-badge-info'], 'withdrawn' => ['Retirée', 'kb-badge-warn']];
 ?>
@@ -13,6 +13,9 @@ $states = ['draft' => ['Brouillon', 'kb-badge-muted'], 'scheduled' => ['Programm
         <a href="<?= e(url('/announcements' . ($key === 'current' ? '' : "?tab=$key"))) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
     <?php endforeach; ?>
 </nav>
+<?php if ($show !== ''): ?>
+    <p class="kb-filter-note"><span class="kb-badge kb-badge-warn"><?= $show === 'unread' ? 'Non lues' : 'Importantes à confirmer' ?></span> <a href="<?= e(url('/announcements')) ?>">Voir toutes les annonces</a></p>
+<?php endif; ?>
 <form class="kb-ann-search" method="get" action="<?= e(url('/announcements')) ?>" role="search">
     <?php if ($tab !== 'current'): ?><input type="hidden" name="tab" value="<?= e($tab) ?>"><?php endif; ?>
     <label class="visually-hidden" for="ann-q">Rechercher une annonce</label>

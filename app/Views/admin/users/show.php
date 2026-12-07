@@ -9,7 +9,7 @@ $this->layout('layouts/app', ['title' => $name, 'breadcrumbs' => [['Administrati
 $active = $target['status'] === 'active';
 $id = (int) $target['id'];
 ?>
-<div class="kb-page-title">
+<div class="kb-page-title kb-no-icon">
     <div class="d-flex align-items-center gap-3">
         <?= avatar($target) ?>
         <div>

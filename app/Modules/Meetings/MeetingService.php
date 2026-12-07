@@ -350,7 +350,7 @@ final class MeetingService
         $today = (new \DateTimeImmutable('now', $this->calendar->timezone()))->format('Y-m-d');
         $cond = $upcoming ? '(e.end_at >= UTC_TIMESTAMP() OR e.end_date >= ?)' : '(e.end_at < UTC_TIMESTAMP() OR e.end_date < ?)';
         return $this->db->fetchAll(
-            "SELECT e.*, m.minutes_status, m.convened_at, (SELECT COUNT(*) FROM meeting_items i WHERE i.event_id = e.id) AS item_count
+            "SELECT e.*, m.minutes_status, m.convened_at, m.secretary_id, (SELECT COUNT(*) FROM meeting_items i WHERE i.event_id = e.id) AS item_count
              FROM meetings m JOIN events e ON e.id = m.event_id JOIN event_participants p ON p.event_id = e.id AND p.user_id = ?
              WHERE $cond ORDER BY COALESCE(e.start_at, e.start_date) " . ($upcoming ? 'ASC' : 'DESC') . ' LIMIT 100',
             [$userId, $today],

@@ -1076,8 +1076,7 @@ a.kb-doc-name:hover { text-decoration: underline; }
 .kb-band .btn-outline-primary:hover, .kb-band .btn-outline-secondary:hover, .kb-band .btn-light:hover { background: rgba(255, 255, 255, .24); color: #fff; }
 .kb-band a:not(.btn):not(.kb-counter) { color: #fff; }
 .kb-band .kb-counters { flex: 0 0 100%; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); margin-top: .5rem; }
-.kb-tabs { gap: .4rem; border-bottom: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-.kb-tabs::-webkit-scrollbar { display: none; }
+.kb-tabs { gap: .4rem; border-bottom: 0; flex-wrap: wrap; padding: 5px 3px; }
 .kb-tabs a { white-space: nowrap; padding: 0 1rem; margin: 0; border: 1px solid var(--kb-gray-200); border-radius: 999px; background: #fff; color: #3b4658; font-weight: 500; }
 .kb-tabs a:hover { border-color: #b9c7e3; color: var(--kb-night); }
 .kb-tabs a[aria-current="page"] { background: var(--kb-night); border-color: var(--kb-night); color: #fff; font-weight: 600; }
@@ -1093,5 +1092,18 @@ a.kb-doc-name:hover { text-decoration: underline; }
     .kb-band .kb-counters::-webkit-scrollbar { display: none; }
     .kb-band .kb-counters > li { flex: 1 0 5.9rem; }
     .kb-tabs-scroll a, .kb-tabs a { padding: 0 .85rem; }
+    .kb-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .kb-tabs::-webkit-scrollbar { display: none; }
+    .kb-band .kb-long { display: none; }
+    .kb-band .kb-counter-label .kb-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); display: block; }
+    .kb-band .kb-short { display: inline; }
+}
+.kb-band :focus-visible, .kb-hero :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: none; }
+.kb-counter-static:hover { box-shadow: none; }
+summary.card-header, .card-header.d-flex { padding: .75rem 1rem; }
+@media print {
+    .kb-band { background: none; color: #000; padding: 0; min-height: 0; }
+    .kb-band h1, .kb-band p { color: #000 !important; }
+    .kb-band .kb-counters, .kb-band .btn { display: none; }
 }
 .kb-page-title .btn { min-height: 44px; display: inline-flex; align-items: center; gap: .35rem; }

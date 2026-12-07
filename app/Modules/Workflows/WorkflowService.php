@@ -352,6 +352,12 @@ final class WorkflowService
         );
     }
 
+    /** Nombre de mes demandes par statut (bandeau de la page). @return array<string,int> */
+    public function myCounts(int $userId): array
+    {
+        return array_map('intval', array_column($this->db->fetchAll('SELECT status, COUNT(*) AS n FROM wf_requests WHERE requester_id = ? GROUP BY status', [$userId]), 'n', 'status'));
+    }
+
     /** @param array<string,mixed> $user */
     public function todoCount(array $user): int
     {

@@ -49,7 +49,7 @@ final class TaskController extends Controller
             'counters' => [
                 ['n' => count(array_filter($open, $isLate)), 'label' => 'En retard', 'url' => '/tasks?due=late', 'icon' => 'alarm-clock', 'tone' => 'red'],
                 ['n' => count(array_filter($open, $isToday)), 'label' => 'À faire aujourd\'hui', 'short' => 'Aujourd\'hui', 'url' => '/tasks?due=today', 'icon' => 'calendar-check', 'tone' => 'orange'],
-                ['n' => count($open), 'label' => 'Tâches en cours', 'short' => 'En cours', 'url' => '/tasks', 'icon' => 'list-checks', 'tone' => 'blue'],
+                ['n' => count($open), 'label' => 'Tâches à faire', 'short' => 'À faire', 'url' => '/tasks', 'icon' => 'list-checks', 'tone' => 'blue'],
             ],
         ]);
     }

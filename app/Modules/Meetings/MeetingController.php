@@ -17,21 +17,30 @@ final class MeetingController extends Controller
         $tab = $request->str('tab') === 'past' ? 'past' : 'upcoming';
         $me = (int) $this->user()['id'];
         $upcoming = $this->app->meetings()->list($me, true);
-        $past = $this->app->meetings()->list($me, false);
-        return $this->view('meetings/index', ['currentPath' => '/meetings', 'tab' => $tab, 'calendar' => $this->app->events(),
-            'meetings' => $tab === 'upcoming' ? $upcoming : $past, 'counters' => $this->counters($upcoming, $past)]);
+        $todo = $this->minutesTodo($me, $this->app->meetings()->list($me, false));
+        $todoOnly = $tab === 'past' && $request->str('minutes') === 'todo';
+        return $this->view('meetings/index', ['currentPath' => '/meetings', 'tab' => $tab, 'calendar' => $this->app->events(), 'todoOnly' => $todoOnly,
+            'meetings' => $tab === 'upcoming' ? $upcoming : ($todoOnly ? $todo : $this->app->meetings()->list($me, false)), 'counters' => $this->counters(count($upcoming), count($todo))]);
     }
 
     /**
-     * Compteurs du bandeau : réunions à venir, comptes rendus pas encore diffusés.
-     * @param list<array<string,mixed>> $upcoming @param list<array<string,mixed>> $past @return list<array<string,mixed>>
+     * Comptes rendus que je dois rédiger : réunions passées des 60 derniers jours dont je suis l'organisateur ou le secrétaire,
+     * ni annulées ni diffusées (les plus anciennes, jamais rédigées, ne gonflent pas le compteur indéfiniment).
+     * @param list<array<string,mixed>> $past @return list<array<string,mixed>>
      */
-    private function counters(array $upcoming, array $past): array
+    private function minutesTodo(int $me, array $past): array
+    {
+        $since = gmdate('Y-m-d', time() - 60 * 86400);
+        return array_values(array_filter($past, static fn ($m) => $m['status'] !== 'cancelled' && $m['minutes_status'] !== 'published'
+            && ((int) $m['organizer_id'] === $me || (int) $m['secretary_id'] === $me) && (string) ($m['start_at'] ?? $m['start_date']) >= $since));
+    }
+
+    /** Compteurs du bandeau des réunions. @return list<array<string,mixed>> */
+    private function counters(int $upcoming, int $todo): array
     {
         return [
-            ['n' => count($upcoming), 'label' => 'Réunions à venir', 'short' => 'À venir', 'url' => '/meetings', 'icon' => 'calendar-clock', 'tone' => 'sky'],
-            ['n' => count(array_filter($past, static fn ($m) => $m['status'] !== 'cancelled' && $m['minutes_status'] !== 'published')),
-                'label' => 'Comptes rendus à rédiger', 'short' => 'Comptes rendus', 'url' => '/meetings?tab=past', 'icon' => 'file-pen-line', 'tone' => 'orange'],
+            ['n' => $upcoming, 'label' => 'Réunions à venir', 'short' => 'À venir', 'url' => '/meetings', 'icon' => 'calendar-clock', 'tone' => 'sky'],
+            ['n' => $todo, 'label' => 'Comptes rendus à rédiger', 'short' => 'Comptes rendus', 'url' => '/meetings?tab=past&minutes=todo', 'icon' => 'file-pen-line', 'tone' => 'orange'],
         ];
     }
 
@@ -45,7 +54,8 @@ final class MeetingController extends Controller
         $q = mb_substr($request->str('q'), 0, 100);
         return $this->view('meetings/decisions', ['currentPath' => '/meetings', 'tab' => 'decisions', 'q' => $q, 'calendar' => $this->app->events(),
             'decisions' => $this->app->meetings()->decisions((int) $this->user()['id'], $q),
-            'counters' => $this->counters($this->app->meetings()->list((int) $this->user()['id'], true), $this->app->meetings()->list((int) $this->user()['id'], false))]);
+            'counters' => $this->counters(count($this->app->meetings()->list((int) $this->user()['id'], true)),
+                count($this->minutesTodo((int) $this->user()['id'], $this->app->meetings()->list((int) $this->user()['id'], false))))]);
     }
 
     public function prepare(Request $request): Response

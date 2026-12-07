@@ -134,7 +134,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             // Lot 12 : le premier titre de page (.kb-page-title) reçoit l'icône colorée de son module, sauf s'il a déjà la sienne (kb-no-icon).
             $module = module_meta($currentPath);
             if ($module !== null) {
-                $content = (string) preg_replace('/<div class="kb-page-title(?![^"]*kb-no-icon)(?: [^"]*)?">/', '$0<span class="kb-tone kb-tone-' . $module['tone'] . ' kb-page-icon" aria-hidden="true"><i data-lucide="' . $module['icon'] . '"></i></span>', $content, 1);
+                $content = preg_replace('/<div class="kb-page-title(?![^"]*kb-no-icon)(?: [^"]*)?">/', '$0<span class="kb-tone kb-tone-' . $module['tone'] . ' kb-page-icon" aria-hidden="true"><i data-lucide="' . $module['icon'] . '"></i></span>', $content, 1) ?? $content;
             }
             ?>
             <?= $content ?>

@@ -4,7 +4,7 @@ $name = $person['first_name'] . ' ' . $person['last_name'];
 $this->layout('layouts/app', ['title' => $name, 'breadcrumbs' => [['Annuaire', '/directory'], [$name, null]]]);
 $tel = static fn (string $n): string => preg_replace('/[^0-9+]/', '', $n) ?? '';
 ?>
-<div class="kb-page-title">
+<div class="kb-page-title kb-no-icon">
     <div class="d-flex align-items-center gap-3">
         <?= avatar($person, 'kb-avatar-lg') ?>
         <div>

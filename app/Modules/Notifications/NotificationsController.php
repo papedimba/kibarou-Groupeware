@@ -55,7 +55,7 @@ final class NotificationsController extends Controller
     public function preferences(Request $request): Response
     {
         return $this->view('notifications/preferences', [
-            'currentPath' => '/profile',
+            'currentPath' => '/profile/notifications',
             'prefs' => $this->app->notifier()->preferences((int) $this->user()['id']),
             'devices' => $this->app->push()->devices((int) $this->user()['id']),
             'vapidKey' => $this->app->push()->publicKey(),

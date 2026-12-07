@@ -55,6 +55,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 3b. Notifications push | Alertes téléphone verrouillé / navigateur fermé (Web Push), sans texte des messages ; installation sur l'écran d'accueil | ✅ |
 | 10. Durcissement + mise en production | Double authentification facultative, sauvegardes chiffrées automatiques, état du système et alertes, page hors ligne, revue de sécurité, test de charge du polling | ✅ |
 | 11. Nouvel accueil | Bandeau « Bonjour », 4 compteurs, accès rapides, agenda du jour, annonces en carrousel, tâches, activité, collègues du service ; recherche globale ; barre d'onglets sur téléphone | ✅ |
+| 12. Design commun des pages | Bandeau bleu nuit et compteurs qui filtrent sur les listes, icône colorée du module partout, onglets en pastilles ; logo Kibarou Construction (connexion, menu, icônes) | ✅ |
 
 Ordre justifié : l'annuaire et les notifications sont des dépendances de la messagerie, des tâches et des workflows.
 
@@ -187,3 +188,16 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Livré : accueil d'après la maquette (bandeau avec statut du jour, compteurs Messages / Rendez-vous / Tâches / Demandes, accès rapides selon les droits, agenda du jour, annonces en carrousel sans défilement automatique, 5 tâches avec « Terminer », activité récente, collègues du service avec « Écrire ») ; recherche globale `/search` (personnes, messages, documents, tâches, annonces, chacun selon les droits) ; barre d'onglets en bas sur téléphone. Photo du bandeau : `public/assets/img/home-hero.webp` (dégradé en attendant).
 - Revue indépendante : 3 points importants corrigés (une invitation refusée restait dans « Mon agenda » ; le panneau du statut était coupé par le bandeau et débordait sur téléphone ; le statut ne se rouvrait pas en cas d'erreur de saisie) et mineurs traités (boutons collants des réunions masqués par la barre d'onglets, chiffres « 01 » lus « zéro un », liens de 44 px sur téléphone, code mort retiré). Accepté : quelques requêtes de comptage en plus sur l'accueil.
 - Tests : 332 PHPUnit (dont `GlobalSearchTest`) ; Playwright `tests/e2e/home.js` (ordinateur et téléphone), `smoke.js`, `workflows.js`, `meetings.js`, `tasks.js`, `announcements.js`.
+
+### Lot 12 — Design commun des pages et logo — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-design-pages-12-design.md` (4 choix approuvés ; écarts listés en fin de document). Aucune migration.
+- Livré : en-tête de toutes les pages avec l'icône colorée du module (`module_meta()`, une seule table, aussi lue par l'accueil) ; bandeau bleu nuit
+  sur les listes des modules et de l'administration ; compteurs qui filtrent : Tâches (en retard, aujourd'hui, à faire), Demandes (à valider,
+  à compléter, en attente, approuvées), Annonces (non lues, à confirmer), Projets (en cours, en retard), Réunions (à venir, comptes rendus à
+  rédiger), Documents (cette semaine) ; onglets en pastilles ; titres de cartes dans le style de l'accueil. Logo Kibarou Construction sur la
+  connexion et la page hors ligne, immeubles dans le menu, icônes d'application et favicon.
+- Revue indépendante : 4 points importants corrigés (contour de focus invisible sur le bandeau ; onglets qui coupaient leur contour de focus ;
+  « Comptes rendus à rédiger » comptait des réunions où la personne n'est ni organisatrice ni secrétaire ; compteurs des annonces et des
+  réunions sans filtre correspondant) ; mineurs traités (comptages en une requête, demandes renvoyées comptées, libellé « À faire » aligné sur
+  la liste, double icône sur les fiches avec photo, libellés courts et impression du bandeau, onglets qui reviennent à la ligne sur ordinateur).
+- Tests : 335 PHPUnit (dont `PageDesignTest`) ; Playwright `tests/e2e/pages.js` (26 pages, ordinateur et téléphone) et tous les parcours existants.

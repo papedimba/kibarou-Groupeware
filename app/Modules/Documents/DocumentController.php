@@ -21,7 +21,7 @@ final class DocumentController extends Controller
         // shortcut: compté parmi les 30 derniers fichiers (« 30+ » impossible à distinguer), suffisant pour 50 personnes.
         $week = count(array_filter($recent, static fn ($f) => $f['updated_at'] >= $weekAgo));
         return $this->page('documents/index', ['recent' => $recent, 'counters' => [
-            ['n' => $week, 'label' => 'Ajoutés ou modifiés cette semaine', 'short' => 'Cette semaine', 'url' => '/documents', 'icon' => 'folder-clock', 'tone' => 'amber'],
+            ['n' => $week, 'label' => 'Ajoutés ou modifiés cette semaine', 'short' => 'Cette semaine', 'url' => null, 'icon' => 'folder-clock', 'tone' => 'amber'],
         ]]);
     }
 

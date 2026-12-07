@@ -1,6 +1,6 @@
 # Lot 12 — Même design que l'accueil sur toutes les pages : conception
 
-Statut : proposé le 07/12/2026, en attente de validation.
+Statut : 4 choix approuvés le 07/12/2026 ; livré (voir « Écarts » en fin de document).
 Demande : « pour les autres pages, respecter le même design que la page d'accueil ».
 Référence : accueil du lot 11 ; captures des pages actuelles (Tâches, Documents, Demandes, Calendrier).
 
@@ -43,3 +43,15 @@ que 50 copies, pour que les pages restent cohérentes par la suite.
 PHPUnit : chaque page de module affiche son en-tête (titre, compteurs justes et filtrés par droits) ; un compteur pointe vers la
 liste filtrée correspondante. Playwright : tour de toutes les pages sur ordinateur et téléphone — aucun défilement horizontal, cibles de
 44 px, contraste, aucune erreur console ni CSP ; captures avant/après.
+
+## 7. Écarts entre la conception et la livraison
+- Pas de partial `page_head` ni de `config/modules.php` : les 58 pages partagent déjà `.kb-page-title`, donc la mise en page ajoute
+  l'icône du module au premier titre (`module_meta()` dans `app/Core/helpers.php`, une seule table lue aussi par l'accueil ;
+  `kb-no-icon` pour une page qui a déjà son image). Le menu latéral garde ses propres icônes.
+- Demandes : « Approuvées » compte toutes mes demandes approuvées (pas seulement le mois) ; « À compléter » ajouté quand une demande
+  m'est renvoyée.
+- Réunions : « Comptes rendus à rédiger » = réunions des 60 derniers jours dont je suis organisateur ou secrétaire, non diffusées.
+- Documents : un seul chiffre (« Ajoutés ou modifiés cette semaine »), sans lien : la page liste déjà les plus récents.
+- Nombre entre parenthèses sur les onglets : « Mes tâches » et « À valider » seulement.
+- Titres de section : style des cartes de l'accueil appliqué à tous les `.card-header` (sans icône par carte).
+- Téléphone : le bouton principal garde son texte et passe à la ligne si besoin.
