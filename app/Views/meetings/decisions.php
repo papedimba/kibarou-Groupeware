@@ -1,8 +1,8 @@
 <?php
-/** @var string $q @var list<array<string,mixed>> $decisions @var \App\Modules\Calendar\EventService $calendar */
+/** @var string $q @var list<array<string,mixed>> $decisions @var \App\Modules\Calendar\EventService $calendar @var list<array<string,mixed>> $counters */
 $this->layout('layouts/app', ['title' => 'Registre des décisions', 'breadcrumbs' => [['Réunions', '/meetings'], ['Décisions', null]]]);
 ?>
-<?= $this->partial('meetings/_tabs', ['tab' => 'decisions']) ?>
+<?= $this->partial('meetings/_tabs', ['tab' => 'decisions', 'counters' => $counters]) ?>
 <form class="kb-search mb-3" method="get" action="<?= e(url('/meetings/decisions')) ?>" role="search">
     <label class="visually-hidden" for="q">Rechercher une décision</label>
     <input class="form-control" type="search" id="q" name="q" value="<?= e($q) ?>" placeholder="Rechercher une décision…" maxlength="100">

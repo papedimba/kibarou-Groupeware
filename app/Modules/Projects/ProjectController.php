@@ -19,9 +19,19 @@ final class ProjectController extends Controller
     public function index(Request $request): Response
     {
         $done = $request->str('tab') === 'done';
-        return $this->view('projects/index', ['currentPath' => '/projects', 'done' => $done,
-            'projects' => $this->app->projects()->list((int) $this->user()['id'], $done), 'canCreate' => $this->app->projects()->canCreate($this->user()),
-            'today' => (new \DateTimeImmutable('now', new \DateTimeZone((string) $this->app->config('app.timezone'))))->format('Y-m-d')]);
+        $me = (int) $this->user()['id'];
+        $today = (new \DateTimeImmutable('now', new \DateTimeZone((string) $this->app->config('app.timezone'))))->format('Y-m-d');
+        $active = $this->app->projects()->list($me, false);
+        // En retard : une tâche en retard ou un prochain jalon dépassé (comme sur la carte du projet).
+        $isLate = static fn (array $p): bool => (int) $p['overdue_count'] > 0 || ($p['next_milestone'] && explode('|', (string) $p['next_milestone'], 2)[0] < $today);
+        $late = !$done && $request->str('late') === '1';
+        $projects = $done ? $this->app->projects()->list($me, true) : ($late ? array_values(array_filter($active, $isLate)) : $active);
+        return $this->view('projects/index', ['currentPath' => '/projects', 'done' => $done, 'late' => $late,
+            'projects' => $projects, 'canCreate' => $this->app->projects()->canCreate($this->user()), 'today' => $today,
+            'counters' => [
+                ['n' => count($active), 'label' => 'Projets en cours', 'short' => 'En cours', 'url' => '/projects', 'icon' => 'folder-kanban', 'tone' => 'teal'],
+                ['n' => count(array_filter($active, $isLate)), 'label' => 'Projets en retard', 'short' => 'En retard', 'url' => '/projects?late=1', 'icon' => 'alarm-clock', 'tone' => 'red'],
+            ]]);
     }
 
     public function newForm(Request $request): Response

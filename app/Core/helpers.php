@@ -200,3 +200,28 @@ function now_utc(): string
 {
     return gmdate('Y-m-d H:i:s');
 }
+
+/**
+ * Icône et couleur d'une page selon son chemin (accueil, en-têtes de page) : une seule table pour toute l'application.
+ * Le préfixe le plus long l'emporte (« /admin/users » avant « /admin »).
+ * @return array{icon:string,tone:string}|null
+ */
+function module_meta(string $path): ?array
+{
+    static $modules = [
+        '/chat' => ['message-square', 'blue'], '/calendar' => ['calendar-days', 'green'], '/meetings' => ['clipboard-list', 'sky'],
+        '/tasks' => ['list-checks', 'red'], '/projects' => ['folder-kanban', 'teal'], '/announcements' => ['megaphone', 'orange'],
+        '/workflows' => ['clipboard-check', 'violet'], '/documents' => ['folder-open', 'amber'], '/directory' => ['contact', 'slate'],
+        '/profile' => ['user', 'blue'], '/notifications' => ['bell', 'blue'], '/search' => ['search', 'blue'],
+        '/admin' => ['shield', 'slate'], '/admin/users' => ['users', 'slate'], '/admin/departments' => ['building-2', 'slate'],
+        '/admin/positions' => ['briefcase', 'slate'], '/admin/roles' => ['key-round', 'slate'], '/admin/workflow-types' => ['clipboard-check', 'violet'],
+        '/admin/backups' => ['database-backup', 'slate'], '/admin/audit' => ['scroll-text', 'slate'],
+    ];
+    $best = null;
+    foreach ($modules as $prefix => $meta) {
+        if (($path === $prefix || str_starts_with($path, $prefix . '/')) && ($best === null || strlen($prefix) > strlen($best))) {
+            $best = $prefix;
+        }
+    }
+    return $best === null ? null : ['icon' => $modules[$best][0], 'tone' => $modules[$best][1]];
+}

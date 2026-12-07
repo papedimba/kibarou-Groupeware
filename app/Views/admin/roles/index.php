@@ -2,8 +2,8 @@
 /** @var list<array<string,mixed>> $roles */
 $this->layout('layouts/app', ['title' => 'Rôles et permissions', 'breadcrumbs' => [['Administration', '/admin'], ['Rôles', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Rôles et permissions</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Rôles et permissions</h1><p class="kb-band-lead">Ce que chaque rôle peut voir et faire.</p></div>
     <a class="btn btn-primary" href="<?= e(url('/admin/roles/create')) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouveau rôle</a>
 </div>
 <div class="card"><div class="table-responsive">

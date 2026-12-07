@@ -24,8 +24,14 @@ final class WorkflowController extends Controller
         }
         $tab = isset($tabs[$request->str('tab')]) ? $request->str('tab') : ($this->service()->todoCount($user) > 0 && $request->str('tab') === '' ? 'todo' : 'mine');
         $status = isset(self::STATUSES[$request->str('status')]) ? $request->str('status') : '';
+        $todo = $this->service()->todoCount($user);
+        $counters = array_values(array_filter([
+            $todo > 0 ? ['n' => $todo, 'label' => 'À valider', 'url' => '/workflows?tab=todo', 'icon' => 'stamp', 'tone' => 'violet'] : null,
+            ['n' => count($this->service()->list($user, 'mine', 'pending')), 'label' => 'Mes demandes en attente', 'short' => 'En attente', 'url' => '/workflows?tab=mine&status=pending', 'icon' => 'hourglass', 'tone' => 'orange'],
+            ['n' => count($this->service()->list($user, 'mine', 'approved')), 'label' => 'Mes demandes approuvées', 'short' => 'Approuvées', 'url' => '/workflows?tab=mine&status=approved', 'icon' => 'circle-check', 'tone' => 'green'],
+        ]));
         return $this->view('workflows/index', ['currentPath' => '/workflows', 'tab' => $tab, 'tabs' => $tabs, 'status' => $status, 'statuses' => self::STATUSES,
-            'items' => $this->service()->list($user, $tab, $status)]);
+            'items' => $this->service()->list($user, $tab, $status), 'counters' => $counters, 'tabCounts' => ['todo' => $todo]]);
     }
 
     public function choose(Request $request): Response

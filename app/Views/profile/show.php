@@ -2,8 +2,8 @@
 /** @var array<string,mixed>|null $myStatus @var array<string,mixed> $currentUser @var list<array<string,mixed>> $sessions @var string|null $currentSessionId @var array<string,string> $errors @var array<string,mixed> $old */
 $this->layout('layouts/app', ['title' => 'Mon profil', 'breadcrumbs' => [['Mon profil', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Mon profil</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Mon profil</h1><p class="kb-band-lead">Vos informations, vos notifications et la sécurité de votre compte.</p></div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" href="<?= e(url('/profile/notifications')) ?>"><i data-lucide="bell" aria-hidden="true"></i> Notifications</a>
         <?php if (can('calendar.use')): ?><a class="btn btn-outline-secondary" href="<?= e(url('/profile/calendar')) ?>"><i data-lucide="calendar-plus" aria-hidden="true"></i> Agenda sur mon téléphone</a><?php endif; ?>

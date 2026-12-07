@@ -32,10 +32,25 @@ final class TaskController extends Controller
         $meetingOnly = $request->str('source') === 'meeting';
         $projects = $this->app->projects()->choicesFor($me);
         $projectId = in_array($request->int('project'), array_map('intval', array_column($projects, 'id')), true) ? $request->int('project') : null;
+        $today = $this->today();
+        $tasks = $svc->list($me, $tab, $meetingOnly, $projectId);
+        // Compteurs du bandeau : toutes mes tâches ouvertes, quels que soient l'onglet et les filtres.
+        $open = array_values(array_filter($tab === 'mine' && !$meetingOnly && $projectId === null ? $tasks : $svc->list($me, 'mine'), static fn ($t) => $t['status'] !== 'done'));
+        $isLate = static fn (array $t): bool => $t['due_date'] !== null && $t['due_date'] < $today;
+        $isToday = static fn (array $t): bool => $t['due_date'] === $today;
+        $due = $tab === 'mine' && in_array($request->str('due'), ['late', 'today'], true) ? $request->str('due') : '';
+        if ($due !== '') {
+            $tasks = array_values(array_filter($tasks, static fn ($t) => $t['status'] !== 'done' && ($due === 'late' ? $isLate($t) : $isToday($t))));
+        }
         return $this->view('tasks/index', [
             'currentPath' => '/tasks', 'tabs' => $tabs, 'tab' => $tab, 'meetingOnly' => $meetingOnly, 'projects' => $projects, 'projectId' => $projectId,
-            'mode' => $tab === 'done' ? 'list' : (string) $session->get('tasks_view', 'list'),
-            'tasks' => $svc->list($me, $tab, $meetingOnly, $projectId), 'today' => $this->today(),
+            'mode' => $tab === 'done' ? 'list' : (string) $session->get('tasks_view', 'list'), 'due' => $due, 'tabCounts' => ['mine' => count($open)],
+            'tasks' => $tasks, 'today' => $today,
+            'counters' => [
+                ['n' => count(array_filter($open, $isLate)), 'label' => 'En retard', 'url' => '/tasks?due=late', 'icon' => 'alarm-clock', 'tone' => 'red'],
+                ['n' => count(array_filter($open, $isToday)), 'label' => 'À faire aujourd\'hui', 'short' => 'Aujourd\'hui', 'url' => '/tasks?due=today', 'icon' => 'calendar-check', 'tone' => 'orange'],
+                ['n' => count($open), 'label' => 'Tâches en cours', 'short' => 'En cours', 'url' => '/tasks', 'icon' => 'list-checks', 'tone' => 'blue'],
+            ],
         ]);
     }
 

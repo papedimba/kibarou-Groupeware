@@ -15,8 +15,24 @@ final class MeetingController extends Controller
     public function index(Request $request): Response
     {
         $tab = $request->str('tab') === 'past' ? 'past' : 'upcoming';
+        $me = (int) $this->user()['id'];
+        $upcoming = $this->app->meetings()->list($me, true);
+        $past = $this->app->meetings()->list($me, false);
         return $this->view('meetings/index', ['currentPath' => '/meetings', 'tab' => $tab, 'calendar' => $this->app->events(),
-            'meetings' => $this->app->meetings()->list((int) $this->user()['id'], $tab === 'upcoming')]);
+            'meetings' => $tab === 'upcoming' ? $upcoming : $past, 'counters' => $this->counters($upcoming, $past)]);
+    }
+
+    /**
+     * Compteurs du bandeau : réunions à venir, comptes rendus pas encore diffusés.
+     * @param list<array<string,mixed>> $upcoming @param list<array<string,mixed>> $past @return list<array<string,mixed>>
+     */
+    private function counters(array $upcoming, array $past): array
+    {
+        return [
+            ['n' => count($upcoming), 'label' => 'Réunions à venir', 'short' => 'À venir', 'url' => '/meetings', 'icon' => 'calendar-clock', 'tone' => 'sky'],
+            ['n' => count(array_filter($past, static fn ($m) => $m['status'] !== 'cancelled' && $m['minutes_status'] !== 'published')),
+                'label' => 'Comptes rendus à rédiger', 'short' => 'Comptes rendus', 'url' => '/meetings?tab=past', 'icon' => 'file-pen-line', 'tone' => 'orange'],
+        ];
     }
 
     public function actions(Request $request): Response
@@ -28,7 +44,8 @@ final class MeetingController extends Controller
     {
         $q = mb_substr($request->str('q'), 0, 100);
         return $this->view('meetings/decisions', ['currentPath' => '/meetings', 'tab' => 'decisions', 'q' => $q, 'calendar' => $this->app->events(),
-            'decisions' => $this->app->meetings()->decisions((int) $this->user()['id'], $q)]);
+            'decisions' => $this->app->meetings()->decisions((int) $this->user()['id'], $q),
+            'counters' => $this->counters($this->app->meetings()->list((int) $this->user()['id'], true), $this->app->meetings()->list((int) $this->user()['id'], false))]);
     }
 
     public function prepare(Request $request): Response

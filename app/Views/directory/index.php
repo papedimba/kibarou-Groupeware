@@ -2,8 +2,8 @@
 /** @var list<array<string,mixed>> $members @var array<int,array<string,mixed>> $statuses @var array<int,true> $online @var string $q @var int $departmentId @var list<array<string,mixed>> $departments */
 $this->layout('layouts/app', ['title' => 'Annuaire', 'breadcrumbs' => [['Annuaire', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Annuaire</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Annuaire</h1><p class="kb-band-lead">Retrouvez un collègue, son service, son téléphone et son statut du jour.</p></div>
     <a class="btn btn-outline-primary" href="<?= e(url('/directory/org')) ?>"><i data-lucide="network" aria-hidden="true"></i> Organigramme</a>
 </div>
 <form class="row g-2 mb-3" method="get" role="search">

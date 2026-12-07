@@ -1,15 +1,17 @@
 <?php
-/** @var string $tab @var array<string,string> $tabs @var string $status @var array<string,string> $statuses @var list<array<string,mixed>> $items */
+/** @var string $tab @var array<string,string> $tabs @var string $status @var array<string,string> $statuses @var list<array<string,mixed>> $items
+ * @var list<array<string,mixed>> $counters @var array<string,int> $tabCounts */
 $this->layout('layouts/app', ['title' => 'Demandes', 'breadcrumbs' => [['Demandes', null]]]);
 $badge = ['pending' => 'kb-badge-info', 'returned' => 'kb-badge-warn', 'approved' => 'kb-badge-ok', 'rejected' => 'kb-badge-danger', 'cancelled' => 'kb-badge-muted'];
 ?>
-<div class="kb-page-title">
-    <h1>Demandes</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Demandes</h1><p class="kb-band-lead">Congés, achats, autorisations : déposez une demande et suivez sa validation.</p></div>
     <a class="btn btn-primary" href="<?= e(url('/workflows/new')) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouvelle demande</a>
+    <?= $this->partial('partials/counters', ['counters' => $counters]) ?>
 </div>
 <nav class="kb-tabs kb-tabs-scroll" aria-label="Demandes">
     <?php foreach ($tabs as $key => $label): ?>
-        <a href="<?= e(url('/workflows?tab=' . $key)) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><?= e($label) ?></a>
+        <a href="<?= e(url('/workflows?tab=' . $key)) ?>"<?= $tab === $key ? ' aria-current="page"' : '' ?>><?= e($label) ?><?= !empty($tabCounts[$key]) ? '<span class="kb-tab-n">(' . (int) $tabCounts[$key] . ')</span>' : '' ?></a>
     <?php endforeach; ?>
 </nav>
 <?php if ($tab !== 'todo'): ?>

@@ -1,11 +1,12 @@
 <?php
-/** @var string $tab @var array<string,string> $tabs @var string $q @var list<array<string,mixed>> $items @var bool $canPublish */
+/** @var string $tab @var array<string,string> $tabs @var string $q @var list<array<string,mixed>> $items @var bool $canPublish @var list<array<string,mixed>> $counters */
 $this->layout('layouts/app', ['title' => 'Annonces', 'breadcrumbs' => [['Annonces', null]]]);
 $states = ['draft' => ['Brouillon', 'kb-badge-muted'], 'scheduled' => ['Programmée', 'kb-badge-info'], 'withdrawn' => ['Retirée', 'kb-badge-warn']];
 ?>
-<div class="kb-page-title">
-    <h1>Annonces</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Annonces</h1><p class="kb-band-lead">Les informations de la direction et des services, à lire et parfois à confirmer.</p></div>
     <?php if ($canPublish): ?><a class="btn btn-primary" href="<?= e(url('/announcements/new')) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouvelle annonce</a><?php endif; ?>
+    <?= $this->partial('partials/counters', ['counters' => $counters]) ?>
 </div>
 <nav class="kb-tabs kb-tabs-scroll" aria-label="Annonces">
     <?php foreach ($tabs as $key => $label): ?>

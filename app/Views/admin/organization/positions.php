@@ -2,8 +2,8 @@
 /** @var list<array<string,mixed>> $positions */
 $this->layout('layouts/app', ['title' => 'Fonctions', 'breadcrumbs' => [['Administration', '/admin'], ['Fonctions', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Fonctions</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Fonctions</h1><p class="kb-band-lead">Les fonctions affichées dans l'annuaire.</p></div>
     <a class="btn btn-primary" href="<?= e(url('/admin/positions/create')) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouvelle fonction</a>
 </div>
 <div class="card"><div class="table-responsive">

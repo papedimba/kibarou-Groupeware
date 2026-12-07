@@ -12,7 +12,7 @@ $cards = [
     ['paperclip', 'Pièces jointes de la messagerie', format_bytes((int) $stats['chat_storage']), $chatStorageWarn],
 ];
 ?>
-<div class="kb-page-title"><h1>Administration</h1></div>
+<div class="kb-page-title kb-band"><div><h1>Administration</h1><p class="kb-band-lead">Comptes, organisation, droits, sauvegardes et état du système.</p></div></div>
 <?php if ($cronLate): ?>
     <div class="alert alert-warning d-flex gap-2 align-items-center" role="alert">
         <i data-lucide="clock-alert" class="text-alert" aria-hidden="true"></i>

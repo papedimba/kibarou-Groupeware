@@ -16,7 +16,13 @@ final class DocumentController extends Controller
 {
     public function index(Request $request): Response
     {
-        return $this->page('documents/index', ['recent' => $this->docs()->recent($this->user())]);
+        $recent = $this->docs()->recent($this->user());
+        $weekAgo = gmdate('Y-m-d H:i:s', time() - 7 * 86400);
+        // shortcut: compté parmi les 30 derniers fichiers (« 30+ » impossible à distinguer), suffisant pour 50 personnes.
+        $week = count(array_filter($recent, static fn ($f) => $f['updated_at'] >= $weekAgo));
+        return $this->page('documents/index', ['recent' => $recent, 'counters' => [
+            ['n' => $week, 'label' => 'Ajoutés ou modifiés cette semaine', 'short' => 'Cette semaine', 'url' => '/documents', 'icon' => 'folder-clock', 'tone' => 'amber'],
+        ]]);
     }
 
     public function search(Request $request): Response

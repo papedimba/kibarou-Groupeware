@@ -130,6 +130,13 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             <?php if (!empty($errors) && empty($hideErrorSummary)): ?>
                 <div class="alert alert-danger" role="alert">Le formulaire contient des erreurs. Corrigez les champs signalés.</div>
             <?php endif; ?>
+            <?php
+            // Lot 12 : le premier titre de page (.kb-page-title) reçoit l'icône colorée de son module, sauf s'il a déjà la sienne (kb-no-icon).
+            $module = module_meta($currentPath);
+            if ($module !== null) {
+                $content = (string) preg_replace('/<div class="kb-page-title(?![^"]*kb-no-icon)(?: [^"]*)?">/', '$0<span class="kb-tone kb-tone-' . $module['tone'] . ' kb-page-icon" aria-hidden="true"><i data-lucide="' . $module['icon'] . '"></i></span>', $content, 1);
+            }
+            ?>
             <?= $content ?>
         </main>
         <?php if (!str_starts_with($currentPath, '/chat')): ?>

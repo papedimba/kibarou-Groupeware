@@ -24,7 +24,11 @@ final class AnnouncementController extends Controller
             $tab = 'current';
         }
         return $this->view('announcements/index', ['currentPath' => '/announcements', 'tab' => $tab, 'tabs' => $tabs, 'q' => $request->str('q'),
-            'items' => $this->service()->list($this->user(), $tab, $request->str('q')), 'canPublish' => $canPublish]);
+            'items' => $this->service()->list($this->user(), $tab, $request->str('q')), 'canPublish' => $canPublish,
+            'counters' => [
+                ['n' => $this->service()->unreadCount((int) $this->user()['id']), 'label' => 'Annonces non lues', 'short' => 'Non lues', 'url' => '/announcements', 'icon' => 'mail', 'tone' => 'orange'],
+                ['n' => count($this->service()->forDashboard($this->user())['pending']), 'label' => 'Importantes à confirmer', 'short' => 'À confirmer', 'url' => '/announcements', 'icon' => 'badge-alert', 'tone' => 'red'],
+            ]]);
     }
 
     public function show(Request $request): Response

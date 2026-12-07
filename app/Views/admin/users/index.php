@@ -2,8 +2,8 @@
 /** @var App\Core\Paginator $users @var array<string,mixed> $filters @var list<array<string,mixed>> $departments */
 $this->layout('layouts/app', ['title' => 'Utilisateurs', 'breadcrumbs' => [['Administration', '/admin'], ['Utilisateurs', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Utilisateurs</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Utilisateurs</h1><p class="kb-band-lead">Les comptes des collaborateurs : création, rôles, désactivation.</p></div>
     <?php if (can('users.manage')): ?>
         <a class="btn btn-primary" href="<?= e(url('/admin/users/create')) ?>"><i data-lucide="user-plus" aria-hidden="true"></i> Nouvel utilisateur</a>
     <?php endif; ?>

@@ -2,8 +2,8 @@
 /** @var list<array<string,mixed>> $departments */
 $this->layout('layouts/app', ['title' => 'Services', 'breadcrumbs' => [['Administration', '/admin'], ['Services', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Services</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Services</h1><p class="kb-band-lead">Les services de l'entreprise et leurs responsables.</p></div>
     <a class="btn btn-primary" href="<?= e(url('/admin/departments/create')) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouveau service</a>
 </div>
 <div class="card"><div class="table-responsive">

@@ -20,7 +20,7 @@ $actions = ['created' => 'a envoyé le fichier', 'version' => 'a déposé', 'res
 $current = (int) $doc['current_version_id'];
 ob_start();
 ?>
-<div class="kb-page-title">
+<div class="kb-page-title kb-no-icon">
     <div class="kb-doc-title">
         <?= $this->partial('documents/_icon', ['ext' => $doc['ext']]) ?>
         <div>

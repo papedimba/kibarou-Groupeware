@@ -1,5 +1,5 @@
 <?php
-/** @var string $tab @var list<array<string,mixed>> $meetings @var \App\Modules\Calendar\EventService $calendar */
+/** @var string $tab @var list<array<string,mixed>> $meetings @var \App\Modules\Calendar\EventService $calendar @var list<array<string,mixed>> $counters */
 $this->layout('layouts/app', ['title' => 'Réunions', 'breadcrumbs' => [['Réunions', null]]]);
 $state = static fn (array $m): array => match (true) {
     $m['status'] === 'cancelled' => ['Annulée', 'kb-badge-muted'],
@@ -9,7 +9,7 @@ $state = static fn (array $m): array => match (true) {
     default => ['En préparation', 'kb-badge-muted'],
 };
 ?>
-<?= $this->partial('meetings/_tabs', ['tab' => $tab]) ?>
+<?= $this->partial('meetings/_tabs', ['tab' => $tab, 'counters' => $counters]) ?>
 <?php if ($meetings === []): ?>
     <div class="kb-empty">
         <p><?= $tab === 'past' ? 'Aucune réunion passée.' : 'Aucune réunion prévue.' ?></p>

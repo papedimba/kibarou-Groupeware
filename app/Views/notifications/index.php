@@ -2,8 +2,8 @@
 /** @var App\Core\Paginator $items @var int $unreadCount */
 $this->layout('layouts/app', ['title' => 'Mes notifications', 'breadcrumbs' => [['Mes notifications', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Mes notifications</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Mes notifications</h1><p class="kb-band-lead">Tout ce qui vous concerne, du plus récent au plus ancien.</p></div>
     <div class="d-flex flex-wrap gap-2">
         <a class="btn btn-outline-secondary" href="<?= e(url('/profile/notifications')) ?>"><i data-lucide="settings-2" aria-hidden="true"></i> Préférences</a>
         <?php if ($unreadCount > 0): ?>

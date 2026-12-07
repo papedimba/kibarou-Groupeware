@@ -16,16 +16,10 @@ $days = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'
 $months = ['', 'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 $todayLabel = ucfirst($days[(int) $now->format('w')]) . ' ' . $now->format('j') . ' ' . $months[(int) $now->format('n')];
 $tiles = array_filter([
-    ['/chat', 'message-square', 'Messagerie', 'blue', can('chat.use')],
-    ['/calendar', 'calendar-days', 'Calendrier', 'green', can('calendar.use')],
-    ['/tasks', 'list-checks', 'Tâches', 'red', can('tasks.use')],
-    ['/documents', 'folder-open', 'Documents', 'amber', can('documents.use')],
-    ['/meetings', 'clipboard-list', 'Réunions', 'sky', can('calendar.use')],
-    ['/workflows', 'clipboard-check', 'Demandes', 'violet', can('workflows.use')],
-    ['/projects', 'folder-kanban', 'Projets', 'teal', can('tasks.use')],
-    ['/directory', 'contact', 'Annuaire', 'slate', can('directory.view')],
-    ['/announcements', 'megaphone', 'Annonces', 'orange', can('announcements.view')],
-], static fn ($t) => $t[4]);
+    ['/chat', 'Messagerie', can('chat.use')], ['/calendar', 'Calendrier', can('calendar.use')], ['/tasks', 'Tâches', can('tasks.use')],
+    ['/documents', 'Documents', can('documents.use')], ['/meetings', 'Réunions', can('calendar.use')], ['/workflows', 'Demandes', can('workflows.use')],
+    ['/projects', 'Projets', can('tasks.use')], ['/directory', 'Annuaire', can('directory.view')], ['/announcements', 'Annonces', can('announcements.view')],
+], static fn ($t) => $t[2]);
 $activityIcon = static fn (string $type): array => match (strstr($type, '.', true) ?: $type) {
     'chat' => ['message-square', 'blue'], 'calendar', 'meeting' => ['calendar-days', 'green'], 'task' => ['list-checks', 'red'],
     'document' => ['file-text', 'amber'], 'workflow' => ['clipboard-check', 'violet'], 'announcement' => ['megaphone', 'orange'],
@@ -49,17 +43,7 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
         <?php endif; ?>
     </div>
     <?php if ($counters !== []): ?>
-        <ul class="kb-counters">
-            <?php foreach ($counters as $c): ?>
-                <li>
-                    <a class="kb-counter" href="<?= e(url($c['url'])) ?>">
-                        <span class="kb-tone kb-tone-<?= e($c['tone']) ?>" aria-hidden="true"><i data-lucide="<?= e($c['icon']) ?>"></i></span>
-                        <span><strong class="kb-tone-text-<?= e($c['tone']) ?>"><span aria-hidden="true"><?= str_pad((string) min(99, $c['n']), 2, '0', STR_PAD_LEFT) ?><?= $c['n'] > 99 ? '+' : '' ?></span><span class="visually-hidden"><?= (int) $c['n'] ?> </span></strong><span class="kb-counter-label"><span class="kb-long"><?= e($c['label']) ?></span><span class="kb-short" aria-hidden="true"><?= e($c['short']) ?></span></span></span>
-                        <i class="kb-counter-go" data-lucide="chevron-right" aria-hidden="true"></i>
-                    </a>
-                </li>
-            <?php endforeach; ?>
-        </ul>
+        <?= $this->partial('partials/counters', ['counters' => $counters]) ?>
     <?php endif; ?>
 </section>
 
@@ -81,7 +65,7 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
     <section class="card kb-home-card" aria-labelledby="quick-title">
         <h2 class="kb-home-card-title" id="quick-title"><i data-lucide="layout-grid" aria-hidden="true"></i> Accès rapides</h2>
         <ul class="kb-tiles">
-            <?php foreach ($tiles as [$path, $icon, $label, $tone]): ?>
+            <?php foreach ($tiles as [$path, $label]): ['icon' => $icon, 'tone' => $tone] = module_meta($path); ?>
                 <li><a class="kb-tile" href="<?= e(url($path)) ?>"><span class="kb-tone kb-tone-<?= e($tone) ?>" aria-hidden="true"><i data-lucide="<?= e($icon) ?>"></i></span><?= e($label) ?></a></li>
             <?php endforeach; ?>
         </ul>

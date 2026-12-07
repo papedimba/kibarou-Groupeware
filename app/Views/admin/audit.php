@@ -2,7 +2,7 @@
 /** @var App\Core\Paginator $logs @var array<string,mixed> $filters */
 $this->layout('layouts/app', ['title' => 'Journal d\'audit', 'breadcrumbs' => [['Administration', '/admin'], ['Journal d\'audit', null]]]);
 ?>
-<div class="kb-page-title"><h1>Journal d'audit</h1></div>
+<div class="kb-page-title kb-band"><div><h1>Journal d'audit</h1><p class="kb-band-lead">Qui a fait quoi, et quand.</p></div></div>
 <form class="row g-2 mb-3" method="get">
     <div class="col-sm-6 col-lg-4">
         <label class="visually-hidden" for="action">Type d'action</label>

@@ -2,8 +2,8 @@
 /** @var list<array{name:string,size:int,created_at:string}> $backups @var string|null $lastError */
 $this->layout('layouts/app', ['title' => 'Sauvegardes', 'breadcrumbs' => [['Administration', '/admin'], ['Sauvegardes', null]]]);
 ?>
-<div class="kb-page-title">
-    <h1>Sauvegardes</h1>
+<div class="kb-page-title kb-band">
+    <div><h1>Sauvegardes</h1><p class="kb-band-lead">Sauvegardes chiffrées de la base, chaque nuit.</p></div>
     <form method="post" action="<?= e(url('/admin/backups')) ?>"><?= csrf_field() ?><button class="btn btn-primary" type="submit"><i data-lucide="database-backup" aria-hidden="true"></i> Sauvegarder maintenant</button></form>
 </div>
 <p class="text-secondary">La base de données est sauvegardée chaque nuit (après 2 h), chiffrée. Sont gardées les <?= \App\Services\BackupService::KEEP_DAILY ?> plus récentes, puis une par semaine pendant <?= \App\Services\BackupService::KEEP_WEEKS ?> semaines. Les fichiers (documents, pièces jointes, photos) sont sauvegardés par l'hébergeur : voir docs/DEPLOYMENT.md.</p>

@@ -15,8 +15,8 @@ $this->layout('layouts/app', ['title' => 'Calendrier', 'breadcrumbs' => [['Calen
 $link = static fn (string $v, string $d) => url('/calendar?view=' . $v . '&date=' . $d);
 $today = (new DateTimeImmutable('today', $date->getTimezone()))->format('Y-m-d');
 ?>
-<div class="kb-page-title">
-    <h1><?= e($heading) ?></h1>
+<div class="kb-page-title kb-band">
+    <div><h1><?= e($heading) ?></h1><p class="kb-band-lead">Vos rendez-vous, réunions et visites de chantier.</p></div>
     <a class="btn btn-primary" href="<?= e(url('/calendar/events/new?date=' . $date->format('Y-m-d'))) ?>"><i data-lucide="plus" aria-hidden="true"></i> Nouvel évènement</a>
 </div>
 <div class="kb-cal-toolbar">
