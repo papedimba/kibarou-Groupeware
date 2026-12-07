@@ -33,13 +33,15 @@ final class WebmailService
 
     public function url(): string
     {
-        return rtrim((string) $this->config['url'], '/');
+        // Saisie tolérée sans « https:// » (ex. webmail.kibarouconstruction.com).
+        $url = rtrim(trim((string) $this->config['url']), '/');
+        return $url === '' || preg_match('#^https?://#i', $url) ? $url : 'https://' . $url;
     }
 
     /** Boîte de la personne sur le domaine de l'entreprise : celle indiquée par l'administrateur, sinon l'email du compte. */
     public function mailboxFor(array $user): ?string
     {
-        $domain = mb_strtolower(trim((string) $this->config['domain']));
+        $domain = $this->domain();
         if ($this->url() === '' || $domain === '') {
             return null;
         }
@@ -50,7 +52,8 @@ final class WebmailService
 
     public function domain(): string
     {
-        return mb_strtolower(trim((string) $this->config['domain']));
+        // Saisie tolérée avec l'arobase (ex. @kibarouconstruction.com).
+        return ltrim(mb_strtolower(trim((string) $this->config['domain'])), '@');
     }
 
     /**

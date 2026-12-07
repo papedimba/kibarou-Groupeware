@@ -106,4 +106,12 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertRedirect($r, 'https://webmail.kibarou.test');
         $this->assertSame([], $this->calls);
     }
+
+    public function testConfigToleratesAtSignAndMissingScheme(): void
+    {
+        $w = new \App\Modules\Webmail\WebmailService(['url' => 'webmail.kibarou.test', 'domain' => ' @Kibarou.test', 'cpanel_url' => '', 'cpanel_user' => '', 'cpanel_token' => ''],
+            $this->app->audit(), $this->app->logger());
+        $this->assertSame('https://webmail.kibarou.test', $w->url());
+        $this->assertSame('a@kibarou.test', $w->mailboxFor(['email' => 'A@kibarou.test']));
+    }
 }
