@@ -105,7 +105,8 @@ final class WebmailTest extends IntegrationTestCase
         $this->createUser('a@kibarou.test');
         $this->login('a@kibarou.test', 'Motdepasse123');
         $r = $this->send(new \App\Core\Request('GET', '/webmail', [], [], $this->cookies, [], ['HTTP_SEC_FETCH_SITE' => 'cross-site'] + $this->server('10.0.0.1')));
-        $this->assertRedirect($r, 'https://webmail.kibarou.test');
+        $this->assertSame(200, $r->status);
+        $this->assertStringContainsString('href="/webmail"', $r->body);
         $this->assertSame([], $this->calls);
     }
 
