@@ -1,6 +1,6 @@
 # Lot 15 — Pastille des mails non lus sur la tuile Webmail : conception
 
-Statut : 4 choix approuvés le 07/12/2026.
+Statut : 4 choix approuvés le 07/12/2026 ; livré, compteur actif en production.
 Demande : « si des mails sont reçus, la tuile webmail aura une notification ? » (07/12/2026).
 
 ## Choix validés
