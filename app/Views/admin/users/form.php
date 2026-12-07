@@ -43,8 +43,8 @@ $select = static function (string $name, string $label, array $options, string $
                 <?php if ($mailDomain !== ''): ?>
                     <div class="col-md-6">
                         <label class="form-label" for="mailbox">Boîte mail du webmail</label>
-                        <input class="form-control<?= invalid($errors, 'mailbox') ?>" type="email" id="mailbox" name="mailbox" value="<?= e($val('mailbox')) ?>" maxlength="190" aria-describedby="mailbox-help">
-                        <div id="mailbox-help" class="form-text">Vide : l'email du compte s'il est en @<?= e($mailDomain) ?>. Sinon, aucune tuile Webmail.</div>
+                        <input class="form-control<?= invalid($errors, 'mailbox') ?>" type="email" id="mailbox" name="mailbox" value="<?= e($val('mailbox')) ?>" maxlength="190" aria-describedby="mailbox-help"<?= $actorIsSuper ? '' : ' readonly' ?>>
+                        <div id="mailbox-help" class="form-text">Vide : l'email du compte s'il est en @<?= e($mailDomain) ?>. Sinon, aucune tuile Webmail.<?= $actorIsSuper ? '' : ' Réglage réservé au super administrateur.' ?></div>
                         <?= field_error($errors, 'mailbox') ?>
                     </div>
                 <?php endif; ?>

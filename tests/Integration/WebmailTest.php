@@ -63,19 +63,47 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertSame(404, $this->get('/webmail')->status);
     }
 
-    public function testAdminSetsAnotherMailboxOnTheDomainOnly(): void
+    public function testOnlySuperAdminSetsAnotherMailboxOnTheDomain(): void
     {
+        $db = $this->app->db();
         $this->createUser('admin@kibarou.test', ['admin']);
+        $this->createUser('super@kibarou.test', ['super_admin']);
+        $this->createUser('directeur@kibarou.test', ['directeur']);
         $id = $this->createUser('ext@gmail.com');
-        $this->login('admin@kibarou.test', 'Motdepasse123');
-        $role = (string) $this->app->db()->value("SELECT id FROM roles WHERE slug = 'collaborateur'");
+        $role = (string) $db->value("SELECT id FROM roles WHERE slug = 'collaborateur'");
         $form = ['first_name' => 'Ext', 'last_name' => 'Erne', 'email' => 'ext@gmail.com', 'roles' => [$role]];
+
+        // Un administrateur (non super) ne rattache pas une boîte : sinon il ouvrirait celle d'un collègue sans mot de passe.
+        $this->login('admin@kibarou.test', 'Motdepasse123');
+        $this->post("/admin/users/$id", $form + ['mailbox' => 'compta@kibarou.test']);
+        $this->assertNull($db->value('SELECT mailbox FROM users WHERE id = ?', [$id]), 'réservé au super administrateur');
+
+        $this->cookies = [];
+        $this->login('super@kibarou.test', 'Motdepasse123');
         $this->post("/admin/users/$id", $form + ['mailbox' => 'ext@autre.com']);
-        $this->assertNull($this->app->db()->value('SELECT mailbox FROM users WHERE id = ?', [$id]), 'autre domaine refusé');
-        $this->post("/admin/users/$id", $form + ['mailbox' => 'Ext.Erne@Kibarou.test']);
-        $this->assertSame('ext.erne@kibarou.test', $this->app->db()->value('SELECT mailbox FROM users WHERE id = ?', [$id]));
+        $this->assertNull($db->value('SELECT mailbox FROM users WHERE id = ?', [$id]), 'autre domaine refusé');
+        $this->post("/admin/users/$id", $form + ['mailbox' => 'Directeur@Kibarou.test']);
+        $this->assertNull($db->value('SELECT mailbox FROM users WHERE id = ?', [$id]), 'boîte d\'un autre compte refusée');
+        $this->post("/admin/users/$id", $form + ['mailbox' => ' Compta@Kibarou.test ']);
+        $this->assertSame('compta@kibarou.test', $db->value('SELECT mailbox FROM users WHERE id = ?', [$id]));
+        $this->assertStringContainsString('"mailbox_before_after":[null,"compta@kibarou.test"]', (string) $db->value("SELECT details FROM audit_logs WHERE action = 'user.updated' ORDER BY id DESC LIMIT 1"));
+
+        // Champ absent (webmail non configuré) : la boîte est conservée.
+        $this->post("/admin/users/$id", $form + ['phone' => '0102030405']);
+        $this->assertSame('compta@kibarou.test', $db->value('SELECT mailbox FROM users WHERE id = ?', [$id]));
+
         $this->cookies = [];
         $this->login('ext@gmail.com', 'Motdepasse123');
         $this->assertStringContainsString('href="/webmail"', $this->get('/')->body);
+    }
+
+    public function testCrossSiteLinkCreatesNoSession(): void
+    {
+        $this->withCpanel('{"status":1,"data":{"session":"s","token":"/cpsess1"}}');
+        $this->createUser('a@kibarou.test');
+        $this->login('a@kibarou.test', 'Motdepasse123');
+        $r = $this->send(new \App\Core\Request('GET', '/webmail', [], [], $this->cookies, [], ['HTTP_SEC_FETCH_SITE' => 'cross-site'] + $this->server('10.0.0.1')));
+        $this->assertRedirect($r, 'https://webmail.kibarou.test');
+        $this->assertSame([], $this->calls);
     }
 }

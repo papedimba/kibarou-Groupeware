@@ -7,6 +7,7 @@ namespace App\Modules\Webmail;
 use App\Core\Controller;
 use App\Core\Request;
 use App\Core\Response;
+use App\Core\SecurityHeaders;
 
 final class WebmailController extends Controller
 {
@@ -14,15 +15,19 @@ final class WebmailController extends Controller
     public function open(Request $request): Response
     {
         $webmail = $this->app->webmail();
+        // Lien venu d'un autre site : pas de session cPanel créée à l'insu de la personne, simple lien.
+        if ($request->header('Sec-Fetch-Site') === 'cross-site') {
+            return Response::redirect($webmail->url());
+        }
         $sso = $webmail->open($this->user(), $request->ip());
         if ($sso === null) {
             return Response::redirect($webmail->url());
         }
         $response = $this->view('webmail/open', ['currentPath' => '/webmail', 'sso' => $sso]);
         // Le formulaire part vers le webmail : seule origine ajoutée à form-action.
-        $origin = (string) preg_replace('#^(https?://[^/]+).*$#', '$1', $sso['action']);
-        $response->headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-            . "object-src 'none'; base-uri 'self'; form-action 'self' $origin; frame-ancestors 'none'";
+        $u = parse_url($sso['action']);
+        $origin = strtolower(($u['scheme'] ?? 'https') . '://' . ($u['host'] ?? '')) . (isset($u['port']) ? ':' . $u['port'] : '');
+        $response->headers['Content-Security-Policy'] = str_replace("form-action 'self'", "form-action 'self' $origin", SecurityHeaders::CSP);
         return $response;
     }
 }

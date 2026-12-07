@@ -104,7 +104,7 @@ abstract class IntegrationTestCase extends TestCase
         return $id;
     }
 
-    private function send(Request $request): Response
+    protected function send(Request $request): Response
     {
         $response = $this->app->handle($request, $this->router);
         foreach ($response->cookies as $c) {
@@ -118,7 +118,7 @@ abstract class IntegrationTestCase extends TestCase
     }
 
     /** @return array<string,string> */
-    private function server(string $ip): array
+    protected function server(string $ip): array
     {
         return ['REMOTE_ADDR' => $ip, 'HTTP_USER_AGENT' => 'PHPUnit'];
     }

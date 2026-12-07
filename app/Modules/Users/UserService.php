@@ -60,7 +60,7 @@ final class UserService
      */
     public function create(array $input, array $roleIds, ?string $tempPassword, array $actor): int
     {
-        $data = $this->validate($input, 0);
+        $data = $this->validate($input, 0, $actor);
         $this->guardRoles($roleIds, $actor);
         if ($tempPassword !== null && $tempPassword !== '') {
             $policy = PasswordPolicy::check($tempPassword, $this->passwordMinLength, (string) $data['email']);
@@ -100,7 +100,7 @@ final class UserService
     {
         $target = $this->users->find($id) ?? throw new HttpException(404);
         $this->guardTarget($target, $actor);
-        $data = $this->validate($input, $id);
+        $data = $this->validate($input, $id, $actor);
         if (isset($data['manager_id']) && (int) $data['manager_id'] === $id) {
             throw new ValidationException(['manager_id' => 'Un utilisateur ne peut pas être son propre responsable.']);
         }
@@ -118,8 +118,12 @@ final class UserService
             sort($oldRoles);
             sort($roleIds);
             $this->users->syncRoles($id, $roleIds);
+            $changes = array_keys(array_filter($data, static fn ($v, $k) => (string) $v !== (string) ($target[$k] ?? ''), ARRAY_FILTER_USE_BOTH));
             $this->audit->log((int) $actor['id'], 'user.updated', 'user', $id, [
-                'changes' => array_keys(array_filter($data, static fn ($v, $k) => (string) $v !== (string) ($target[$k] ?? ''), ARRAY_FILTER_USE_BOTH)),
+                'changes' => $changes,
+                // Email et boîte ouvrent le webmail : avant / après gardés au journal.
+                ...array_combine(array_map(static fn ($k) => $k . '_before_after', array_values(array_intersect($changes, ['email', 'mailbox']))),
+                    array_map(static fn ($k) => [$target[$k] ?? null, $data[$k]], array_values(array_intersect($changes, ['email', 'mailbox'])))),
                 'roles_before' => $oldRoles,
                 'roles_after' => $roleIds,
             ]);
@@ -212,15 +216,31 @@ final class UserService
      * @param array<string,mixed> $input
      * @return array<string,mixed>
      */
-    private function validate(array $input, int $id): array
+    private function validate(array $input, int $id, array $actor): array
     {
         $data = Validator::validate($input, self::RULES, self::LABELS);
         $data['email'] = mb_strtolower((string) $data['email']);
-        $data['mailbox'] = ($data['mailbox'] ?? null) !== null && $data['mailbox'] !== '' ? mb_strtolower((string) $data['mailbox']) : null;
         $errors = [];
-        $domain = \App\Core\App::instance()->webmail()->domain();
-        if ($data['mailbox'] !== null && ($domain === '' || !str_ends_with($data['mailbox'], '@' . $domain))) {
-            $errors['mailbox'] = $domain === '' ? 'Le webmail n\'est pas configuré.' : 'La boîte doit être une adresse @' . $domain . '.';
+        // Boîte du webmail (lot 14) : modifiée seulement si le champ est envoyé (champ masqué sans webmail configuré).
+        if (!array_key_exists('mailbox', $input)) {
+            unset($data['mailbox']);
+        } else {
+            $box = trim((string) ($data['mailbox'] ?? '')) !== '' ? mb_strtolower(trim((string) $data['mailbox'])) : null;
+            $data['mailbox'] = $box;
+            $current = $id > 0 ? $this->db->value('SELECT mailbox FROM users WHERE id = ?', [$id]) : null;
+            $domain = \App\Core\App::instance()->webmail()->domain();
+            // Ouvrir une boîte sans son mot de passe : seul un super administrateur la rattache à un compte.
+            if ($box !== null && $box !== $current && !$this->rbac->hasRole($actor, Rbac::SUPER_ADMIN)) {
+                $errors['mailbox'] = 'Seul un super administrateur peut choisir la boîte mail.';
+            } elseif ($box !== null && ($domain === '' || !str_ends_with($box, '@' . $domain))) {
+                $errors['mailbox'] = $domain === '' ? 'Le webmail n\'est pas configuré.' : 'La boîte doit être une adresse @' . $domain . '.';
+            } elseif ($box !== null && $this->db->value('SELECT 1 FROM users WHERE id <> ? AND (email = ? OR mailbox = ?)', [$id, $box, $box]) !== null) {
+                $errors['mailbox'] = 'Cette boîte appartient déjà à un autre compte.';
+            }
+        }
+        // L'email du compte ouvre aussi sa boîte : il ne doit pas être la boîte choisie pour un autre compte.
+        if ($this->db->value('SELECT 1 FROM users WHERE id <> ? AND mailbox = ?', [$id, $data['email']]) !== null) {
+            $errors['email'] = 'Cette adresse est la boîte mail d\'un autre compte.';
         }
         if ($this->users->emailTaken($data['email'], $id)) {
             $errors['email'] = 'Cette adresse email est déjà utilisée.';

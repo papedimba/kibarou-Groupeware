@@ -229,4 +229,10 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Non vérifié : la fonction d'API sur le cPanel de Likuid (documentation cPanel inaccessible depuis l'environnement de développement) ;
   parcours testé de bout en bout contre un faux cPanel local. À l'essai en production : si le lien arrive sur l'écran de connexion
   du webmail, le jeton ou la fonction d'API ne sont pas acceptés (voir le journal de l'application).
-- Tests : 341 PHPUnit (dont `WebmailTest`) ; Playwright `pages.js`, `smoke.js`, `home.js`, `chat-regressions.js`.
+- Revue indépendante : 2 points importants corrigés (un administrateur pouvait rattacher à un compte, même le sien, la boîte d'un collègue et
+  l'ouvrir sans mot de passe → réglage réservé au super administrateur, boîte unique par compte, avant/après au journal ; enregistrer une
+  fiche sans webmail configuré effaçait la boîte → conservée) ; mineurs : lien venu d'un autre site sans session cPanel, CSP dérivée de
+  la politique commune, « nouvel onglet » annoncé partout.
+- Limite connue : l'email du compte ouvre aussi sa boîte ; un administrateur qui change l'email d'un compte vers une boîte libre du domaine
+  lui en donne l'accès (tracé au journal avec avant/après).
+- Tests : 342 PHPUnit (dont `WebmailTest`) ; Playwright `pages.js`, `smoke.js`, `home.js`, `chat-regressions.js`.

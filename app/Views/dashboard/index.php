@@ -75,7 +75,7 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
         <h2 class="kb-home-card-title" id="quick-title"><i data-lucide="layout-grid" aria-hidden="true"></i> Accès rapides</h2>
         <ul class="kb-tiles">
             <?php foreach ($tiles as [$path, $label]): ['icon' => $icon, 'tone' => $tone] = module_meta($path); ?>
-                <li><a class="kb-tile" href="<?= e(url($path)) ?>"<?= $path === '/webmail' ? ' target="_blank" rel="noopener"' : '' ?>><span class="kb-tone kb-tone-<?= e($tone) ?>" aria-hidden="true"><i data-lucide="<?= e($icon) ?>"></i></span><?= e($label) ?></a></li>
+                <li><a class="kb-tile" href="<?= e(url($path)) ?>"<?= $path === '/webmail' ? ' target="_blank" rel="noopener"' : '' ?>><span class="kb-tone kb-tone-<?= e($tone) ?>" aria-hidden="true"><i data-lucide="<?= e($icon) ?>"></i></span><?= e($label) ?><?= $path === '/webmail' ? '<span class="visually-hidden"> (nouvel onglet)</span>' : '' ?></a></li>
             <?php endforeach; ?>
         </ul>
     </section>
