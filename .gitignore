@@ -7,3 +7,4 @@
 !/storage/*/.gitkeep
 /.phpunit.cache/
 /tests/e2e/screenshots/
+/livraison/
