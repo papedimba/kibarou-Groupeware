@@ -185,6 +185,24 @@
     if ('serviceWorker' in navigator && !isIos) {
         navigator.serviceWorker.register(base + 'sw.js', { scope: base }).catch(function () { /* sans service worker : repli new Notification */ });
     }
+    // Clic sur une alerte : si le téléphone n'a pas ouvert la bonne page (iOS), on y va (adresse laissée par sw.js, 60 s au plus).
+    function openPending() {
+        if (!window.caches) { return; }
+        var key = new URL(base + '__kb_open', location.origin).href;
+        caches.open('kb-open').then(function (c) {
+            return c.match(key).then(function (r) {
+                if (!r) { return; }
+                return c.delete(key).then(function () { return r.json(); }).then(function (d) {
+                    var target = new URL(d.url, location.origin);
+                    if (Date.now() - d.at < 60000 && target.origin === location.origin && target.pathname !== location.pathname) {
+                        location.href = target.href;
+                    }
+                });
+            });
+        }).catch(function () {});
+    }
+    openPending();
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) { openPending(); } });
     function alertUser(item) {
         if (!('Notification' in window) || Notification.permission !== 'granted') { return; }
         var options = { body: item.title, data: { url: item.url || base + 'notifications' }, tag: 'kb-' + item.id };

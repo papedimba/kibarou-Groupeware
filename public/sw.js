@@ -38,7 +38,12 @@ self.addEventListener('notificationclick', function (event) {
         var target = new URL((event.notification.data && event.notification.data.url) || fallback, self.location.origin);
         if (target.origin === self.location.origin) { url = target.href; }
     } catch (e) { url = fallback; }
-    event.waitUntil(self.clients.matchAll({ type: 'window' }).then(function (list) {
+    // iOS (application installée) ouvre l'application sans suivre l'adresse : on la laisse en attente,
+    // la page la reprend dès qu'elle s'affiche (assets/js/app.js).
+    var remember = self.caches ? self.caches.open('kb-open').then(function (c) {
+        return c.put(self.registration.scope + '__kb_open', new Response(JSON.stringify({ url: url, at: Date.now() })));
+    }).catch(function () {}) : Promise.resolve();
+    event.waitUntil(remember.then(function () { return self.clients.matchAll({ type: 'window' }); }).then(function (list) {
         // D'abord naviguer, puis donner le focus : focus() consomme le droit d'ouvrir une fenêtre accordé par le
         // clic (Android) ; s'il passait en premier et que navigate() échouait, plus rien ne pourrait s'ouvrir.
         var client = list.find(function (c) { return new URL(c.url).origin === self.location.origin; });
