@@ -211,4 +211,42 @@ final class WorkflowServiceTest extends IntegrationTestCase
         $this->assertContains($this->sousChef, $this->notified('workflow.decided'));
         $this->assertStatus(403, fn () => $this->wf->cancel($this->u($this->ouvrier), $id));
     }
+
+    public function testReviewFixes(): void
+    {
+        $db = $this->app->db();
+        $it = $this->typeId('Informatique');
+        $input = ['f' => ['f1' => 'Logiciel', 'f2' => 'Licence', 'f3' => 'Normale']];
+
+        // Champ falsifié (tableau) : traité comme vide, pas d'erreur PHP.
+        try {
+            $this->wf->submit($this->u($this->ouvrier), $it, ['f' => ['f1' => 'Logiciel', 'f2' => ['x'], 'f3' => 'Normale']], []);
+            $this->fail('champ falsifié');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('f2', $e->errors);
+        }
+
+        // Le directeur responsable du service ne valide pas deux fois : l'étape « direction » suivante est sautée.
+        $db->update('departments', ['manager_user_id' => $this->dir], ['id' => $this->travaux]);
+        $twice = $this->wf->submit($this->u($this->sousChef), $this->typeId('Matériel / fourniture'), ['f' => ['f1' => 'Gants', 'f2' => '5', 'f4' => 'Normale']], []);
+        $this->assertSame($this->dir, (int) $this->req($twice)['current_approver_id']);
+        $this->wf->decide($this->u($this->dir), $twice, 'approve', '', 0);
+        $this->assertSame('approved', $this->req($twice)['status']);
+
+        // Validateur désactivé : la direction voit la demande et peut décider (plus de demande bloquée).
+        $stuck = $this->wf->submit($this->u($this->ouvrier), $it, $input, []);
+        $this->assertSame($this->sousChef, (int) $this->req($stuck)['current_approver_id']);
+        $db->update('users', ['status' => 'disabled'], ['id' => $this->sousChef]);
+        $this->assertSame(1, $this->wf->todoCount($this->u($this->dir)));
+        $this->assertTrue($this->wf->show($this->u($this->dir), $stuck)['canDecide']);
+        $this->wf->decide($this->u($this->dir), $stuck, 'approve', '', 0);
+        $this->assertSame('approved', $this->req($stuck)['status']);
+
+        // Un congé approuvé ne raccourcit pas un congé déjà posé plus long.
+        $until = $this->day('+10 days');
+        $db->run("REPLACE INTO user_presence (user_id, status, start_date, until_date, updated_at) VALUES (?, 'leave', ?, ?, UTC_TIMESTAMP())", [$this->ouvrier, $this->day('now'), $until]);
+        $short = $this->leave($this->ouvrier, $this->day('now'), $this->day('+1 day'));
+        $this->wf->decide($this->u($this->dir), $short, 'approve', '', 0);
+        $this->assertSame($until, $db->value('SELECT until_date FROM user_presence WHERE user_id = ?', [$this->ouvrier]));
+    }
 }

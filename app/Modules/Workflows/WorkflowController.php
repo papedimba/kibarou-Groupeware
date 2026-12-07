@@ -75,7 +75,7 @@ final class WorkflowController extends Controller
         try {
             $this->service()->resubmit($this->user(), $id, $request->post, $this->uploads($request));
         } catch (ValidationException $e) {
-            return $this->back("/workflows/$id/edit", $e->errors, $request->post);
+            return isset($e->errors['request']) ? $this->redirect("/workflows/$id", $e->errors['request'], 'danger') : $this->back("/workflows/$id/edit", $e->errors, $request->post);
         }
         return $this->redirect("/workflows/$id", 'Demande renvoyée au validateur.');
     }
@@ -87,7 +87,8 @@ final class WorkflowController extends Controller
         try {
             $this->service()->decide($this->user(), $id, $decision, (string) ($request->post['comment'] ?? ''), (int) $request->str('step'));
         } catch (ValidationException $e) {
-            return $this->back("/workflows/$id", $e->errors, $request->post);
+            // Décision déjà prise par un autre : le formulaire n'est plus affiché, le message passe en bandeau.
+            return isset($e->errors['decision']) ? $this->redirect("/workflows/$id", $e->errors['decision'], 'danger') : $this->back("/workflows/$id", $e->errors, $request->post);
         }
         return $this->redirect("/workflows/$id", ['approve' => 'Décision enregistrée : approuvée.', 'reject' => 'Décision enregistrée : refusée.', 'return' => 'Demande renvoyée pour complément.'][$decision]);
     }

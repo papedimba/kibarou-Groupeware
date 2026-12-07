@@ -116,7 +116,7 @@ final class WorkflowService
             }
             $approver = isset(self::APPROVERS[$s['approver'] ?? '']) ? (string) $s['approver'] : 'manager';
             $uid = $approver === 'user' ? (int) ($s['user_id'] ?? 0) : null;
-            if ($approver === 'user' && !$this->activeUser((int) $uid)) {
+            if ($approver === 'user' && !$this->eligible((int) $uid)) {
                 $errors['steps'] = 'Choisissez la personne qui valide l\'étape « ' . $label . ' ».';
             }
             $steps[] = ['label' => mb_substr($label, 0, 80), 'approver' => $approver, 'user_id' => $uid, 'min_days' => max(0, min(60, (int) ($s['min_days'] ?? 0)))];
@@ -181,7 +181,7 @@ final class WorkflowService
         $kept = array_values(array_filter($existing, static fn ($f) => !in_array((int) $f['id'], $remove, true)));
         [$data, $stored] = $this->validateAndStore($snapshot, $input, $uploads, $kept);
         try {
-            $this->db->transaction(function () use ($user, $id, $snapshot, $data, $stored, $remove) {
+            $gone = $this->db->transaction(function () use ($user, $id, $snapshot, $data, $stored, $remove) {
                 $r = $this->db->fetch('SELECT * FROM wf_requests WHERE id = ? FOR UPDATE', [$id]);
                 if ($r === null || $r['status'] !== 'returned') {
                     throw new ValidationException(['request' => 'Cette demande a déjà été traitée.']);
@@ -194,15 +194,16 @@ final class WorkflowService
                     $in = implode(',', $remove);
                     $gone = $this->db->fetchAll("SELECT * FROM wf_attachments WHERE request_id = ? AND id IN ($in)", [$id]);
                     $this->db->run("DELETE FROM wf_attachments WHERE request_id = ? AND id IN ($in)", [$id]);
-                    $this->files->deleteFiles($gone);
                 }
                 $this->event($id, (int) $user['id'], 'resubmitted', (int) $r['current_step']);
                 $this->startStep($id, (int) $r['current_step']);
+                return $gone ?? [];
             });
         } catch (\Throwable $e) {
             $this->files->deleteFiles(array_merge(...array_values($stored ?: [[]])));
             throw $e;
         }
+        $this->files->deleteFiles($gone);
     }
 
     /**
@@ -262,9 +263,6 @@ final class WorkflowService
             $this->db->update('wf_requests', ['status' => 'cancelled', 'decided_at' => now_utc(), 'updated_at' => now_utc()], ['id' => $id]);
             $this->event($id, $uid, 'cancelled', $r['current_step'] !== null ? (int) $r['current_step'] : null);
             $this->audit->log($uid, 'workflow.cancelled', 'wf_request', $id, []);
-            if ($r['status'] === 'approved') {
-                $this->removeLeave($r);
-            }
             // Validateur en attente et personnes déjà intervenues : prévenus de l'annulation.
             $notify = array_map('intval', array_column($this->db->fetchAll('SELECT user_id FROM wf_participants WHERE request_id = ?', [$id]), 'user_id'));
             if ($r['status'] === 'pending' && $r['current_approver_id'] === null) {
@@ -292,8 +290,8 @@ final class WorkflowService
             if ((int) $r['requester_id'] === (int) $user['id']) {
                 throw new HttpException(403, 'Vous ne pouvez pas choisir le validateur de votre propre demande.');
             }
-            if ($to === (int) $r['requester_id'] || !$this->activeUser($to)) {
-                throw new ValidationException(['reassign' => 'Choisissez une personne active, autre que le demandeur.']);
+            if ($to === (int) $r['requester_id'] || !$this->eligible($to)) {
+                throw new ValidationException(['reassign' => 'Choisissez une personne active qui a accès aux demandes, autre que le demandeur.']);
             }
             $this->db->update('wf_requests', ['current_approver_id' => $to, 'step_since' => now_utc(), 'reminded_at' => null, 'updated_at' => now_utc()], ['id' => $id]);
             $this->participant($id, $to);
@@ -436,6 +434,12 @@ final class WorkflowService
                 $this->event($id, null, 'skipped', $i, 'Aucun validateur disponible.');
                 continue;
             }
+            // Personne ne valide deux fois la même demande : l'étape est réputée faite par sa validation précédente.
+            $done = array_map('intval', array_column($this->db->fetchAll("SELECT user_id FROM wf_events WHERE request_id = ? AND action = 'approved' AND user_id IS NOT NULL", [$id]), 'user_id'));
+            if ($done !== [] && ($approver !== null ? in_array($approver, $done, true) : array_intersect($this->directionIds((int) $r['requester_id']), $done) !== [])) {
+                $this->event($id, null, 'skipped', $i, 'Déjà validée par la même personne à l\'étape précédente.');
+                continue;
+            }
             $this->db->update('wf_requests', ['current_step' => $i, 'current_approver_id' => $approver, 'step_since' => now_utc(), 'reminded_at' => null, 'updated_at' => now_utc()], ['id' => $id]);
             $r['current_approver_id'] = $approver;
             foreach ($this->approvers($r) as $uid) {
@@ -473,7 +477,7 @@ final class WorkflowService
         $dept = $requester['department_id'] !== null ? (int) $requester['department_id'] : null;
         if ($step['approver'] === 'user') {
             $uid = (int) $step['user_id'];
-            if ($uid !== $rid && $this->activeUser($uid)) {
+            if ($uid !== $rid && $this->eligible($uid)) {
                 return $uid;
             }
         } elseif ($step['approver'] === 'manager' || $step['approver'] === 'parent_manager') {
@@ -484,7 +488,7 @@ final class WorkflowService
             while ($dept !== null && isset($deps[$dept]) && !isset($seen[$dept])) {
                 $seen[$dept] = true;
                 $m = $deps[$dept]['manager_user_id'] !== null ? (int) $deps[$dept]['manager_user_id'] : 0;
-                if ($m > 0 && $m !== $rid && $this->activeUser($m)) {
+                if ($m > 0 && $m !== $rid && $this->eligible($m)) {
                     return $m;
                 }
                 $dept = $deps[$dept]['parent_id'] !== null ? (int) $deps[$dept]['parent_id'] : null;
@@ -507,7 +511,9 @@ final class WorkflowService
     /** Personnes qui peuvent décider de l'étape en cours. @param array<string,mixed> $r @return list<int> */
     private function approvers(array $r): array
     {
-        return $r['current_approver_id'] !== null ? [(int) $r['current_approver_id']] : $this->directionIds((int) $r['requester_id']);
+        // Validateur désactivé depuis : la direction prend le relais (sinon la demande resterait bloquée sans alerte).
+        return $r['current_approver_id'] !== null && $this->eligible((int) $r['current_approver_id'])
+            ? [(int) $r['current_approver_id']] : $this->directionIds((int) $r['requester_id']);
     }
 
     /** @param array<string,mixed> $user @param array<string,mixed> $r */
@@ -528,7 +534,8 @@ final class WorkflowService
     {
         $uid = (int) $user['id'];
         if ($this->rbac->can($user, 'workflows.oversee') || $this->rbac->hasRole($user, 'super_admin')) {
-            return ["r.status = 'pending' AND (r.current_approver_id = ? OR (r.current_approver_id IS NULL AND r.requester_id <> ?))", [$uid, $uid]];
+            return ["r.status = 'pending' AND (r.current_approver_id = ? OR (r.requester_id <> ? AND (r.current_approver_id IS NULL
+                     OR NOT EXISTS (SELECT 1 FROM users v WHERE v.id = r.current_approver_id AND v.status = 'active' AND v.deleted_at IS NULL))))", [$uid, $uid]];
         }
         return ["r.status = 'pending' AND r.current_approver_id = ?", [$uid]];
     }
@@ -594,6 +601,10 @@ final class WorkflowService
             $key = $f['key'];
             $label = $f['label'];
             $raw = $values[$key] ?? null;
+            // Champ falsifié (tableau au lieu d'une valeur, ou l'inverse) : traité comme vide.
+            if ($f['type'] === 'period' ? !is_array($raw) || !is_string($raw['from'] ?? '') || !is_string($raw['to'] ?? '') : is_array($raw)) {
+                $raw = null;
+            }
             $required = (bool) $f['required'];
             switch ($f['type']) {
                 case 'period':
@@ -738,19 +749,15 @@ final class WorkflowService
         if ($this->db->run('UPDATE wf_requests SET leave_applied = 1 WHERE id = ? AND leave_applied = 0', [$r['id']])->rowCount() !== 1) {
             return;
         }
+        $current = $this->db->fetch('SELECT status, until_date FROM user_presence WHERE user_id = ?', [$r['requester_id']]);
+        if ($current !== null && $current['status'] === 'leave' && $current['until_date'] !== null && $current['until_date'] >= $r['leave_to']) {
+            return; // congé déjà posé jusqu'à une date plus lointaine
+        }
         $this->db->run(
             "REPLACE INTO user_presence (user_id, status, site_label, note, start_date, until_date, set_by, updated_at)
              VALUES (?, 'leave', NULL, ?, ?, ?, NULL, UTC_TIMESTAMP())",
             [$r['requester_id'], 'Demande de congé approuvée', $this->today(), $r['leave_to']],
         );
-    }
-
-    /** @param array<string,mixed> $r */
-    private function removeLeave(array $r): void
-    {
-        if ((int) $r['leave_applied']) {
-            $this->db->run("DELETE FROM user_presence WHERE user_id = ? AND status = 'leave' AND until_date = ? AND set_by IS NULL", [$r['requester_id'], $r['leave_to']]);
-        }
     }
 
     // --- Outils ---
@@ -777,6 +784,13 @@ final class WorkflowService
     private function participant(int $id, int $uid): void
     {
         $this->db->run('INSERT IGNORE INTO wf_participants (request_id, user_id) VALUES (?, ?)', [$id, $uid]);
+    }
+
+    /** Personne active qui a accès aux demandes (sinon l'alerte « à valider » mènerait à une page refusée). */
+    private function eligible(int $id): bool
+    {
+        $u = $id > 0 ? $this->db->fetch("SELECT * FROM users WHERE id = ? AND status = 'active' AND deleted_at IS NULL", [$id]) : null;
+        return $u !== null && $this->rbac->can($u, 'workflows.use');
     }
 
     private function activeUser(int $id): bool
