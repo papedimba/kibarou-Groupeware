@@ -40,6 +40,8 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertSame('https://kibarou.test:2083/execute/Session/create_webmail_session_for_mail_user?login=awa.diarra&domain=kibarou.test&remote_address=10.1.2.3', $this->calls[0][0]);
         $this->assertSame('cpanel kibarou:JETON-SECRET-123', $this->calls[0][1]);
         $this->assertSame(1, (int) $this->app->db()->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'webmail.opened'"));
+        $this->assertSame([['Boîte mail', 'awa.diarra@kibarou.test'], ['Connexion directe', 'oui']],
+            \App\Modules\Admin\AuditLabels::details((string) $this->app->db()->value("SELECT details FROM audit_logs WHERE action = 'webmail.opened'")));
     }
 
     public function testCpanelErrorFallsBackToPlainLink(): void

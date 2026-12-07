@@ -67,6 +67,8 @@ final class WebmailService
         if ($this->config['cpanel_url'] !== '' && $this->config['cpanel_user'] !== '' && $this->config['cpanel_token'] !== '') {
             try {
                 $sso = $this->session($box, $ip);
+                // Trace du diagnostic : si l'écran de connexion revient malgré cette ligne, c'est le webmail qui refuse la session.
+                $this->logger->info('Webmail : session cPanel obtenue pour ' . $box . ', envoi vers ' . (string) parse_url($sso['action'], PHP_URL_HOST));
             } catch (Throwable $e) {
                 $this->logger->error('Webmail : connexion directe impossible, lien simple (' . $e->getMessage() . ')');
             }

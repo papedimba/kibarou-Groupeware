@@ -77,10 +77,11 @@ final class AuditLabels
 
     private const ALERTS = ['auth.login_failed', 'auth.login_disabled', 'auth.throttled', 'user.disabled', 'user.sessions_revoked'];
 
-    private const DETAIL_KEYS = ['email' => 'Email', 'count' => 'Nombre', 'changes' => 'Champs modifiés', 'name' => 'Nom', 'status' => 'Statut', 'method' => 'Méthode'];
+    private const DETAIL_KEYS = ['email' => 'Email', 'count' => 'Nombre', 'changes' => 'Champs modifiés', 'name' => 'Nom', 'status' => 'Statut', 'method' => 'Méthode',
+        'mailbox' => 'Boîte mail', 'direct' => 'Connexion directe'];
 
     private const FIELDS = ['email' => 'Email', 'first_name' => 'Prénom', 'last_name' => 'Nom', 'phone' => 'Téléphone professionnel', 'phone_personal' => 'Téléphone personnel',
-        'department_id' => 'Service', 'position_id' => 'Fonction', 'manager_id' => 'Responsable'];
+        'department_id' => 'Service', 'position_id' => 'Fonction', 'manager_id' => 'Responsable', 'mailbox' => 'Boîte mail du webmail'];
 
     /** Pour ces actions, user_id désigne le compte visé, pas l'auteur. */
     private const ANONYMOUS = ['auth.login_failed', 'auth.login_disabled', 'auth.throttled', 'auth.reset_requested'];
@@ -131,7 +132,7 @@ final class AuditLabels
                 $value = $key === 'changes' && is_array($data[$key])
                     ? array_map(static fn ($f) => self::FIELDS[$f] ?? (string) $f, $data[$key])
                     : $data[$key];
-                $pairs[] = [$label, is_array($value) ? implode(', ', array_map('strval', $value)) : (string) $value];
+                $pairs[] = [$label, is_bool($value) ? ($value ? 'oui' : 'non') : (is_array($value) ? implode(', ', array_map('strval', $value)) : (string) $value)];
             }
         }
         return $pairs;
