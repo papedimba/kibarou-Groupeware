@@ -120,6 +120,7 @@ async function minBorderContrast(p, selector) {
     assert.deepStrictEqual(await smallTargets(mobile), [], `cibles >= 44 px sur ${path}`);
   }
   await mobile.goto(base + '/');
+  await mobile.click('.kb-hero-status > summary');
   await mobile.click('label[for=home-st-office]');
   await Promise.all([mobile.waitForNavigation(), mobile.click('button:has-text("Enregistrer le statut")')]);
   await mobile.goto(base + '/directory');

@@ -48,6 +48,7 @@ return static function (Router $r): void {
     $r->group(['auth'], static function (Router $r) {
         $r->post('/logout', [AuthController::class, 'logout']);
         $r->get('/', [DashboardController::class, 'index']);
+        $r->get('/search', [\App\Modules\Search\SearchController::class, 'index']);
 
         $r->get('/notifications', [NotificationsController::class, 'index']);
         $r->get('/api/notifications', [NotificationsController::class, 'poll']);

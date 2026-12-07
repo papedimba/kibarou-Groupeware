@@ -43,7 +43,7 @@ final class WorkflowPagesTest extends IntegrationTestCase
         // Validateur : pastille, carte d'accueil, refus sans commentaire puis approbation.
         $this->login('chef@kibarou.test', 'Motdepasse123');
         $home = $this->get('/')->body;
-        $this->assertStringContainsString('attend votre validation', $home);
+        $this->assertStringContainsString('Demandes à traiter', $home);
         $this->assertStringContainsString('1 à valider', $home);
         $this->assertStringContainsString('Votre décision', $this->get("/workflows/$id")->body);
         $this->assertStringContainsString('Congé annuel', $this->get("/workflows/$id")->body, 'réponses affichées');

@@ -6,23 +6,29 @@ namespace Tests\Integration;
 
 final class DashboardTest extends IntegrationTestCase
 {
-    public function testDashboardShowsMyInformation(): void
+    public function testHomeCountersFollowRights(): void
     {
         $db = $this->app->db();
         $dept = $db->insert('departments', ['name' => 'Travaux', 'is_active' => 1, 'created_at' => now_utc(), 'updated_at' => now_utc()]);
-        $manager = $this->createUser('awa@kibarou.test', ['directeur'], 'Motdepasse123', ['first_name' => 'Awa', 'last_name' => 'Diallo']);
-        $this->createUser('chef@kibarou.test', ['collaborateur'], 'Motdepasse123', ['department_id' => $dept, 'manager_id' => $manager]);
+        $me = $this->createUser('chef@kibarou.test', ['collaborateur'], 'Motdepasse123', ['department_id' => $dept, 'first_name' => 'Moussa']);
+        $mate = $this->createUser('collegue@kibarou.test', ['collaborateur'], 'Motdepasse123', ['department_id' => $dept, 'first_name' => 'Fanta', 'last_name' => 'Keita']);
+        $this->createUser('autre@kibarou.test', ['collaborateur'], 'Motdepasse123', ['first_name' => 'Hors', 'last_name' => 'Service']);
+        $this->app->tasks()->create($db->fetch('SELECT * FROM users WHERE id = ?', [$mate]), ['title' => 'Couler la dalle', 'assignee' => (string) $me, 'priority' => 'normal']);
+        $this->app->notifier()->notify($me, 'task.assigned', 'Nouvelle tâche : Couler la dalle', '/tasks');
+        // Collègue du service au bureau aujourd'hui : visible avec un bouton « Écrire ».
+        $db->insert('user_presence', ['user_id' => $mate, 'status' => 'office', 'start_date' => $this->app->presence()->today(), 'set_by' => $mate, 'updated_at' => now_utc()]);
         $this->login('chef@kibarou.test', 'Motdepasse123');
         $body = $this->get('/')->body;
-        $this->assertStringContainsString('Travaux', $body);
-        $this->assertStringContainsString('Awa Diallo', $body);
-    }
-
-    public function testMissingInformationIsLabelled(): void
-    {
-        $this->createUser('seul@kibarou.test');
-        $this->login('seul@kibarou.test', 'Motdepasse123');
-        $this->assertStringContainsString('Non renseigné', $this->get('/')->body);
+        $this->assertStringContainsString('Bonjour, Moussa', $body);
+        $this->assertMatchesRegularExpression('#<strong class="kb-tone-text-orange">01</strong>.*Tâches en cours#s', $body);
+        $this->assertStringContainsString('Mes demandes en cours', $body);
+        $this->assertStringContainsString('Couler la dalle', $body);
+        $this->assertStringContainsString('Nouvelle tâche : Couler la dalle', $body, 'activité récente');
+        $this->assertStringContainsString('Fanta Keita', $body);
+        $this->assertStringContainsString('/chat/with/' . $mate, $body);
+        $this->assertStringNotContainsString('Hors Service', $body, 'un autre service n\'apparaît pas');
+        $this->assertStringContainsString('class="kb-tabbar"', $body);
+        $this->assertStringNotContainsString('class="kb-tabbar"', $this->get('/chat')->body, 'pas d\'onglets dans la messagerie');
     }
 
     public function testDashboardShowsAdminContact(): void
@@ -39,7 +45,7 @@ final class DashboardTest extends IntegrationTestCase
         $this->login('collab@kibarou.test', 'Motdepasse123');
         $body = $this->get('/')->body;
         $this->assertStringNotContainsString('aria-disabled="true"', $body);
-        $this->assertSame(1, substr_count($body, 'Bientôt'));
+        $this->assertSame(0, substr_count($body, 'Bientôt'));
     }
 
     public function testForbiddenStaysInsideApp(): void

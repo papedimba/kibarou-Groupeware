@@ -55,7 +55,7 @@ const iso = d => d.toISOString().slice(0, 10);
   watch(phone);
   await login(phone, base, process.env.KB_EMAIL, process.env.KB_PASSWORD);
   await phone.goto(base + '/');
-  await phone.locator('.kb-wf-todo a:has-text("Voir")').click();
+  await phone.locator('.kb-counter[href*="tab=todo"]').click();
   await phone.locator('.kb-ann-title', { hasText: 'Congé / absence' }).first().waitFor();
   await phone.goto(url);
   await phone.waitForSelector('text=Votre décision');

@@ -146,11 +146,11 @@ final class PresenceTest extends IntegrationTestCase
         $this->crew();
         $this->login('chef@kibarou.test', 'Motdepasse123');
         $body = $this->get('/')->body;
-        $this->assertStringContainsString('Mon équipe aujourd\'hui', $body);
+        $this->assertStringContainsString('Statut du jour de mon équipe', $body);
         $this->assertStringContainsString('Agent Alpha', $body);
         $this->cookies = [];
         $this->login('x@kibarou.test', 'Motdepasse123');
-        $this->assertStringNotContainsString('Mon équipe aujourd\'hui', $this->get('/')->body);
+        $this->assertStringNotContainsString('Statut du jour de mon équipe', $this->get('/')->body);
     }
 
     public function testMembersWithValidStatusAreUncheckedByDefault(): void

@@ -303,6 +303,14 @@ final class TaskService
         );
     }
 
+    /** Recherche globale : tâches visibles dont le titre contient le texte. @return list<array<string,mixed>> */
+    public function search(int $userId, string $q, int $limit = 5): array
+    {
+        [$visible, $params] = $this->visibility($userId);
+        $params[] = '%' . addcslashes(mb_substr(trim($q), 0, 100), '%_\\') . '%';
+        return array_slice($this->query($visible . ' AND t.title LIKE ?', $params, "t.status = 'done', t.updated_at DESC"), 0, $limit);
+    }
+
     /** Pour l'accueil : mes tâches ouvertes, en retard et du jour d'abord. @return list<array<string,mixed>> */
     public function myOpen(int $userId, int $limit = 5): array
     {

@@ -87,7 +87,13 @@ $nav = static function (string $path, string $icon, string $label) use ($current
                     <?php endforeach; ?>
                 </ol>
             </nav>
+            <form class="kb-search" method="get" action="<?= e(url('/search')) ?>" role="search">
+                <label class="visually-hidden" for="kb-search-q">Rechercher</label>
+                <i data-lucide="search" aria-hidden="true"></i>
+                <input class="form-control" type="search" id="kb-search-q" name="q" placeholder="Rechercher une personne, un message, un document…" value="<?= e($searchQuery ?? '') ?>" maxlength="100" autocomplete="off">
+            </form>
             <div class="ms-auto d-flex align-items-center gap-2">
+                <a class="btn btn-light kb-search-btn" href="<?= e(url('/search')) ?>" aria-label="Rechercher"><i data-lucide="search" aria-hidden="true"></i></a>
                 <?php $unreadCount ??= 0; ?>
                 <a class="btn btn-light kb-bell" href="<?= e(url('/notifications')) ?>" aria-label="Notifications, <?= (int) $unreadCount ?> non lue<?= $unreadCount > 1 ? 's' : '' ?>" data-bell>
                     <i data-lucide="bell" aria-hidden="true"></i>
@@ -126,6 +132,17 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             <?php endif; ?>
             <?= $content ?>
         </main>
+        <?php if (!str_starts_with($currentPath, '/chat')): ?>
+            <?php $tab = static fn (string $path, string $icon, string $label, string $badge = '') => '<a href="' . e(url($path)) . '"'
+                . (($path === '/' ? $currentPath === '/' : str_starts_with($currentPath, $path)) ? ' class="active" aria-current="page"' : '') . '><i data-lucide="' . e($icon) . '" aria-hidden="true"></i>' . e($label) . $badge . '</a>'; ?>
+            <nav class="kb-tabbar" aria-label="Navigation rapide">
+                <?= $tab('/', 'house', 'Accueil') ?>
+                <?php if (can('chat.use')): ?><?= $tab('/chat', 'message-square', 'Messages', ($chatUnread ?? 0) > 0 ? '<span class="kb-tab-badge">' . ((int) $chatUnread > 99 ? '99+' : (int) $chatUnread) . '</span><span class="visually-hidden">, ' . (int) $chatUnread . ' non lu(s)</span>' : '') ?><?php endif; ?>
+                <?php if (can('calendar.use')): ?><?= $tab('/calendar', 'calendar-days', 'Agenda') ?><?php endif; ?>
+                <?php if (can('tasks.use')): ?><?= $tab('/tasks', 'list-checks', 'Tâches') ?><?php endif; ?>
+                <?= $tab('/profile', 'user', 'Profil') ?>
+            </nav>
+        <?php endif; ?>
     </div>
 </div>
 <div class="modal fade" id="kb-confirm" tabindex="-1" aria-labelledby="kb-confirm-title" aria-hidden="true">
@@ -145,6 +162,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
 <script src="<?= e(asset('js/app.js')) ?>"></script>
 <?php if (str_starts_with($currentPath, '/chat')): ?><script src="<?= e(asset('js/chat-attachments.js')) ?>"></script><script src="<?= e(asset('js/chat.js')) ?>"></script><?php endif; ?>
 <?php if ($currentPath === '/documents'): ?><script src="<?= e(asset('js/documents.js')) ?>"></script><?php endif; ?>
+<?php if ($currentPath === '/'): ?><script src="<?= e(asset('js/home.js')) ?>"></script><?php endif; ?>
 <?php if ($currentPath === '/tasks' || $currentPath === '/projects'): ?><script src="<?= e(asset('js/tasks.js')) ?>"></script><?php endif; ?>
 </body>
 </html>

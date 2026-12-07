@@ -147,7 +147,7 @@ final class AnnouncementService
     public function forDashboard(array $user): array
     {
         $current = $this->db->fetchAll(
-            "SELECT a.id, a.title, a.important, a.pinned, a.published_at, r.read_at, r.acknowledged_at
+            "SELECT a.id, a.title, a.body, a.important, a.pinned, a.published_at, r.read_at, r.acknowledged_at
              FROM announcements a JOIN announcement_recipients r ON r.announcement_id = a.id AND r.user_id = ?
              WHERE a.status = 'published' AND (a.expires_at IS NULL OR a.expires_at > UTC_TIMESTAMP())
              ORDER BY a.pinned DESC, a.published_at DESC, a.id DESC LIMIT 50",
