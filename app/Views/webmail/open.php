@@ -6,6 +6,8 @@ $this->layout('layouts/app', ['title' => 'Webmail', 'hideTabbar' => true]);
 <div class="card"><div class="card-body">
     <form method="post" action="<?= e($sso['action']) ?>" data-webmail-sso>
         <input type="hidden" name="session" value="<?= e($sso['session']) ?>">
+        <?php /* Arrivée directe dans Roundcube, sans l'écran de choix d'application de cPanel. */ ?>
+        <input type="hidden" name="goto_uri" value="/3rdparty/roundcube/">
         <p>Ouverture de votre messagerie…</p>
         <button class="btn btn-primary" type="submit"><i data-lucide="mail" aria-hidden="true"></i> Ouvrir le webmail</button>
     </form>

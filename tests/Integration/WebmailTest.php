@@ -34,6 +34,7 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertSame(200, $r->status);
         $this->assertStringContainsString('action="https://webmail.kibarou.test/cpsess0123456789/login/"', $r->body);
         $this->assertStringContainsString('name="session" value="abc:SESSION"', $r->body);
+        $this->assertStringContainsString('name="goto_uri" value="/3rdparty/roundcube/"', $r->body);
         $this->assertStringContainsString("form-action 'self' https://webmail.kibarou.test;", $r->headers['Content-Security-Policy']);
         $this->assertStringNotContainsString('JETON-SECRET-123', $r->body, 'jeton jamais dans une page');
         $this->assertStringNotContainsString('JETON-SECRET-123', $home);
