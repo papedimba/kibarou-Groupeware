@@ -34,6 +34,8 @@ return static function (Router $r): void {
     $r->group(['guest'], static function (Router $r) {
         $r->get('/login', [AuthController::class, 'showLogin']);
         $r->post('/login', [AuthController::class, 'login']);
+        $r->get('/login/code', [AuthController::class, 'showCode']);
+        $r->post('/login/code', [AuthController::class, 'code']);
         $r->get('/password/forgot', [AuthController::class, 'showForgot']);
         $r->post('/password/forgot', [AuthController::class, 'forgot']);
         $r->get('/password/reset/{token:token}', [AuthController::class, 'showReset']);
@@ -63,6 +65,11 @@ return static function (Router $r): void {
         $r->get('/profile/password', [ProfileController::class, 'passwordForm']);
         $r->post('/profile/password', [ProfileController::class, 'changePassword']);
         $r->post('/profile/sessions/revoke', [ProfileController::class, 'revokeSession']);
+        $r->get('/profile/security', [ProfileController::class, 'security']);
+        $r->post('/profile/security/enable', [ProfileController::class, 'enableTwoFactor']);
+        $r->post('/profile/security/disable', [ProfileController::class, 'disableTwoFactor']);
+        $r->post('/profile/security/codes', [ProfileController::class, 'regenerateCodes']);
+        $r->post('/profile/security/devices/forget', [ProfileController::class, 'forgetDevices']);
         // Photo : sa propre photo toujours, celles des autres avec directory.view (contrôlé dans le contrôleur).
         $r->get('/directory/{id}/photo', [DirectoryController::class, 'photo']);
         $r->post('/profile/photo', [ProfileController::class, 'uploadPhoto']);
@@ -263,6 +270,7 @@ return static function (Router $r): void {
                 $r->post('/admin/users/{id}/handover/done', [UsersController::class, 'handoverDone']);
             });
             $r->post('/admin/users/{id}/sessions/revoke', [UsersController::class, 'revokeSessions'], ['perm:sessions.manage']);
+            $r->post('/admin/users/{id}/2fa/reset', [UsersController::class, 'resetTwoFactor'], ['perm:users.manage']);
 
             $r->group(['perm:organization.manage'], static function (Router $r) {
                 $r->get('/admin/departments', [OrganizationController::class, 'departments']);

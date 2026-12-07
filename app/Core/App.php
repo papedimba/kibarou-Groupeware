@@ -128,7 +128,13 @@ final class App
             $this->audit(),
             $this->config['auth'],
             $this->notifier(),
+            $this->twoFactor(),
         ));
+    }
+
+    public function twoFactor(): \App\Modules\Auth\TwoFactorService
+    {
+        return $this->service(\App\Modules\Auth\TwoFactorService::class, fn () => new \App\Modules\Auth\TwoFactorService($this->db(), $this->appKey()));
     }
 
     public function passwordResets(): PasswordResetService

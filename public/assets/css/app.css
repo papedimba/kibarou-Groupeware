@@ -905,3 +905,11 @@ a.kb-doc-name:hover { text-decoration: underline; }
 .kb-check-danger > svg { color: #a61b1b; }
 .kb-check-info > svg { color: var(--kb-blue); }
 .kb-check .small { overflow-wrap: anywhere; }
+.kb-readable { max-width: 70ch; }
+.kb-steps { padding-left: 1.25rem; }
+.kb-steps > li { margin-bottom: 1rem; }
+.kb-qr img { width: 200px; height: 200px; image-rendering: pixelated; background: #fff; border: 1px solid var(--kb-gray-200); border-radius: 8px; }
+.kb-secret { display: inline-block; font-size: 1rem; letter-spacing: .05em; overflow-wrap: anywhere; }
+.kb-code-input { font-size: 1.25rem; letter-spacing: .15em; max-width: 14rem; }
+.kb-recovery-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; padding: 0; list-style: none; margin: 0; }
+.kb-recovery-codes code { font-size: 1rem; color: var(--kb-text); }

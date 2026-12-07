@@ -2,7 +2,7 @@
 /**
  * @var array<string,mixed> $target @var list<string> $roles @var list<array<string,mixed>> $sessions
  * @var array<string,mixed>|null $department @var array<string,mixed>|null $position @var array<string,mixed>|null $manager
- * @var list<array<string,mixed>> $audit @var array<string,mixed> $currentUser
+ * @var list<array<string,mixed>> $audit @var array<string,mixed> $currentUser @var bool $canResetTwoFactor
  */
 $name = $target['first_name'] . ' ' . $target['last_name'];
 $this->layout('layouts/app', ['title' => $name, 'breadcrumbs' => [['Administration', '/admin'], ['Utilisateurs', '/admin/users'], [$name, null]]]);
@@ -28,6 +28,12 @@ $id = (int) $target['id'];
                 <form method="post" action="<?= e(url("/admin/users/$id/temp-password")) ?>" data-confirm="Remplacer le mot de passe de <?= e($name) ?> par un mot de passe temporaire ? Son mot de passe actuel ne fonctionnera plus et ses sessions ouvertes seront fermées. À utiliser quand l'email n'est pas disponible." data-confirm-action="Définir">
                     <?= csrf_field() ?>
                     <button class="btn btn-outline-secondary" type="submit"><i data-lucide="key-square" aria-hidden="true"></i> Mot de passe temporaire</button>
+                </form>
+            <?php endif; ?>
+            <?php if ($canResetTwoFactor): ?>
+                <form method="post" action="<?= e(url("/admin/users/$id/2fa/reset")) ?>" data-confirm="Retirer la double authentification de <?= e($name) ?> ? À faire seulement si cette personne a perdu son téléphone et ses codes de secours, après avoir vérifié son identité (en personne ou par téléphone)." data-confirm-action="Retirer" data-confirm-danger>
+                    <?= csrf_field() ?>
+                    <button class="btn btn-outline-secondary" type="submit"><i data-lucide="shield-off" aria-hidden="true"></i> Retirer la double authentification</button>
                 </form>
             <?php endif; ?>
             <?php if ($id !== (int) $currentUser['id']): ?>

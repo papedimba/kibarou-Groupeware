@@ -84,6 +84,7 @@ final class UsersController extends Controller
             'target' => $target,
             'roles' => $this->repo()->roleSlugs($id),
             'sessions' => can('sessions.manage') ? $this->repo()->sessions($id) : [],
+            'canResetTwoFactor' => $target['totp_enabled_at'] !== null && $this->app->rbac()->hasRole($this->user(), 'super_admin'),
             'department' => $target['department_id'] ? $this->org()->department((int) $target['department_id']) : null,
             'position' => $target['position_id'] ? $this->org()->position((int) $target['position_id']) : null,
             'manager' => $target['manager_id'] ? $this->repo()->find((int) $target['manager_id']) : null,
@@ -171,6 +172,22 @@ final class UsersController extends Controller
         $id = $this->id($request);
         $count = $this->service()->revokeSessions($id, $this->user());
         return $this->redirect("/admin/users/$id", "$count session(s) fermée(s).");
+    }
+
+    /** Téléphone perdu sans code de secours : un super administrateur retire la double authentification du compte. */
+    public function resetTwoFactor(Request $request): Response
+    {
+        $id = $this->id($request);
+        $actor = $this->user();
+        $target = $this->repo()->find($id) ?? throw new HttpException(404);
+        if (!$this->app->rbac()->hasRole($actor, 'super_admin')) {
+            throw new HttpException(403);
+        }
+        $this->app->twoFactor()->disable($id);
+        $this->app->audit()->log((int) $actor['id'], 'user.2fa_reset', 'user', $id);
+        $this->app->notifier()->notify($id, 'security.2fa_changed', 'Double authentification réinitialisée', '/profile/security',
+            'Un administrateur a retiré la double authentification de votre compte. Vous pouvez la réactiver dans Mon profil › Sécurité.');
+        return $this->redirect("/admin/users/$id", 'Double authentification retirée pour ' . $target['first_name'] . ' ' . $target['last_name'] . '.');
     }
 
     /** @param array<string,mixed>|null $target */

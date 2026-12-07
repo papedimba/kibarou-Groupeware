@@ -19,10 +19,49 @@ final class AuthController extends Controller
     public function login(Request $request): Response
     {
         try {
-            $this->app->auth()->attempt($request->str('email'), (string) $request->input('password', ''), $request->ip());
+            $user = $this->app->auth()->attempt($request->str('email'), (string) $request->input('password', ''), $request->ip(), $request->cookies[TwoFactorService::DEVICE_COOKIE] ?? null);
         } catch (ValidationException $e) {
             return $this->back('/login', $e->errors, ['email' => $request->str('email')]);
         }
+        if (!empty($user['2fa_pending'])) {
+            return $this->redirect('/login/code');
+        }
+        return $this->afterLogin();
+    }
+
+    public function showCode(Request $request): Response
+    {
+        if ($this->app->auth()->pendingUser() === null) {
+            return $this->redirect('/login', 'Délai dépassé : reconnectez-vous.', 'danger');
+        }
+        return $this->view('auth/code', ['days' => TwoFactorService::DEVICE_DAYS]);
+    }
+
+    public function code(Request $request): Response
+    {
+        try {
+            $user = $this->app->auth()->completeSecondFactor($request->str('code'), $request->ip());
+        } catch (ValidationException $e) {
+            return $this->app->auth()->pendingUser() === null
+                ? $this->redirect('/login', (string) reset($e->errors), 'danger')
+                : $this->back('/login/code', $e->errors);
+        }
+        $response = $this->afterLogin();
+        if ($request->input('remember') === '1') {
+            $token = $this->app->twoFactor()->trustDevice((int) $user['id'], device_label((string) ($request->server['HTTP_USER_AGENT'] ?? '')));
+            $response->withCookie(TwoFactorService::DEVICE_COOKIE, $token, [
+                'expires' => time() + TwoFactorService::DEVICE_DAYS * 86400,
+                'path' => '/',
+                'secure' => (bool) $this->app->config('session.secure'),
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+        }
+        return $response;
+    }
+
+    private function afterLogin(): Response
+    {
         $intended = (string) $this->app->session()->get('intended', '/');
         $this->app->session()->forget('intended');
         // Seuls les chemins internes sont acceptés (pas de redirection ouverte).

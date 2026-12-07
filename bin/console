@@ -82,6 +82,7 @@ try {
             $cleaned['documents'] = $app->documents()->purgeExpired();
             $cleaned['announcements'] = $app->announcements()->runScheduled();
             $cleaned['workflows'] = $app->workflows()->runScheduled();
+            $cleaned['trusted_devices'] = $app->twoFactor()->purgeExpired();
             $cleaned['milestone_due'] = $app->projects()->sendMilestoneReminders(new DateTimeImmutable('now', new DateTimeZone('UTC')));
             try {
                 $cleaned['push_sent'] = $app->push()->flush();

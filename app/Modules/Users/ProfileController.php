@@ -91,4 +91,93 @@ final class ProfileController extends Controller
         }
         return $this->redirect('/profile', 'Session fermée.');
     }
+
+    /** Double authentification (facultative) : activation, codes de secours, appareils de confiance. */
+    public function security(Request $request): Response
+    {
+        $user = $this->user();
+        $session = $this->app->session();
+        $tf = $this->app->twoFactor();
+        $enabled = $user['totp_enabled_at'] !== null;
+        $secret = null;
+        if (!$enabled) {
+            // Même clé pendant 15 minutes : recharger la page ne casse pas un réglage en cours sur le téléphone.
+            $secret = (string) ($session->unseal('2fa_setup')['secret'] ?? '');
+            if ($secret === '') {
+                $secret = $tf::newSecret();
+                $session->seal('2fa_setup', ['secret' => $secret], 900);
+            }
+        }
+        $codes = $session->unseal('2fa_codes')['codes'] ?? null;
+        $session->forget('2fa_codes');
+        return $this->view('profile/security', [
+            'currentPath' => '/profile',
+            'enabled' => $enabled,
+            'secret' => $secret,
+            'uri' => $secret !== null ? $tf::otpauthUri($secret, (string) $user['email']) : null,
+            'newCodes' => is_array($codes) ? $codes : null,
+            'remaining' => $enabled ? $tf->remainingCodes((int) $user['id']) : 0,
+            'devices' => $tf->trustedCount((int) $user['id']),
+        ]);
+    }
+
+    public function enableTwoFactor(Request $request): Response
+    {
+        $user = $this->user();
+        $secret = (string) ($this->app->session()->unseal('2fa_setup')['secret'] ?? '');
+        $codes = $secret === '' ? null : $this->app->twoFactor()->enable($user, $secret, $request->str('code'));
+        if ($codes === null) {
+            return $this->back('/profile/security', ['code' => $secret === '' ? 'Délai dépassé : scannez le nouveau QR code.' : 'Code incorrect : vérifiez l\'heure du téléphone et réessayez.']);
+        }
+        $this->app->session()->forget('2fa_setup');
+        $this->showCodesOnce($codes);
+        $this->app->audit()->log((int) $user['id'], 'auth.2fa_enabled', 'user', (int) $user['id']);
+        $this->app->notifier()->notify((int) $user['id'], 'security.2fa_changed', 'Double authentification activée', '/profile/security',
+            'Un code de votre application vous sera demandé à chaque connexion. Si ce n\'était pas vous, prévenez un administrateur.');
+        return $this->redirect('/profile/security', 'Double authentification activée. Gardez vos codes de secours en lieu sûr.');
+    }
+
+    public function disableTwoFactor(Request $request): Response
+    {
+        $user = $this->user();
+        if (!password_verify((string) $request->input('password', ''), (string) $user['password_hash'])) {
+            return $this->back('/profile/security', ['disable_password' => 'Mot de passe incorrect.']);
+        }
+        if ($this->app->twoFactor()->verify($user, $request->str('code')) === null) {
+            return $this->back('/profile/security', ['disable_code' => 'Code incorrect ou déjà utilisé.']);
+        }
+        $this->app->twoFactor()->disable((int) $user['id']);
+        $this->app->audit()->log((int) $user['id'], 'auth.2fa_disabled', 'user', (int) $user['id']);
+        $this->app->notifier()->notify((int) $user['id'], 'security.2fa_changed', 'Double authentification désactivée', '/profile/security',
+            'Seul votre mot de passe est désormais demandé. Si ce n\'était pas vous, changez votre mot de passe et prévenez un administrateur.');
+        return $this->redirect('/profile/security', 'Double authentification désactivée.');
+    }
+
+    public function regenerateCodes(Request $request): Response
+    {
+        $user = $this->user();
+        if ($user['totp_enabled_at'] === null) {
+            return $this->redirect('/profile/security');
+        }
+        if (!password_verify((string) $request->input('password', ''), (string) $user['password_hash'])) {
+            return $this->back('/profile/security', ['codes_password' => 'Mot de passe incorrect.']);
+        }
+        $this->showCodesOnce($this->app->twoFactor()->regenerateCodes((int) $user['id']));
+        $this->app->audit()->log((int) $user['id'], 'auth.2fa_codes_regenerated', 'user', (int) $user['id']);
+        return $this->redirect('/profile/security', 'Nouveaux codes de secours créés : les anciens ne fonctionnent plus.');
+    }
+
+    public function forgetDevices(Request $request): Response
+    {
+        $user = $this->user();
+        $count = $this->app->twoFactor()->forgetDevices((int) $user['id']);
+        $this->app->audit()->log((int) $user['id'], 'auth.2fa_devices_forgotten', 'user', (int) $user['id'], ['count' => $count]);
+        return $this->redirect('/profile/security', 'Le code sera de nouveau demandé sur tous vos appareils.');
+    }
+
+    /** @param list<string> $codes */
+    private function showCodesOnce(array $codes): void
+    {
+        $this->app->session()->seal('2fa_codes', ['codes' => $codes], 600);
+    }
 }

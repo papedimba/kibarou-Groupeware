@@ -358,4 +358,13 @@
     document.querySelectorAll('[data-autosubmit]').forEach(function (el) {
         el.addEventListener('change', function () { el.form.submit(); });
     });
+
+    // QR code de la double authentification (assets/vendor/qrcode, chargé par la page Sécurité seulement).
+    document.querySelectorAll('img[data-qr]').forEach(function (img) {
+        if (!window.qrcode) { return; }
+        var qr = window.qrcode(0, 'M');
+        qr.addData(img.getAttribute('data-qr'));
+        qr.make();
+        img.src = qr.createDataURL(5, 4);
+    });
 })();

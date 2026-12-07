@@ -25,6 +25,7 @@ final class AuthService
         private readonly AuditLogger $audit,
         private readonly array $config,
         private readonly Notifier $notifier,
+        private readonly TwoFactorService $twoFactor,
     ) {
     }
 
@@ -45,11 +46,16 @@ final class AuthService
         return $this->user;
     }
 
+    public const PENDING_MINUTES = 5;
+    public const PENDING_TRIES = 5;
+
     /**
+     * Mot de passe vérifié : connexion, ou étape « code de vérification » si la double authentification est active
+     * et que l'appareil n'est pas reconnu (la clé '2fa_pending' de l'utilisateur renvoyé vaut alors true).
      * @return array<string,mixed> l'utilisateur authentifié
      * @throws ValidationException|HttpException
      */
-    public function attempt(string $email, string $password, string $ip): array
+    public function attempt(string $email, string $password, string $ip, ?string $deviceToken = null): array
     {
         $email = mb_strtolower(trim($email));
         $this->guardThrottle($email, $ip);
@@ -70,16 +76,75 @@ final class AuthService
             throw new ValidationException(['email' => 'Ce compte est désactivé. Contactez un administrateur.']);
         }
 
-        $this->recordAttempt($email, $ip, true);
-        $update = ['last_login_at' => now_utc()];
         if (password_needs_rehash((string) $user['password_hash'], PASSWORD_DEFAULT)) {
-            $update['password_hash'] = PasswordPolicy::hash($password);
+            $this->db->update('users', ['password_hash' => PasswordPolicy::hash($password)], ['id' => $user['id']]);
         }
-        $this->db->update('users', $update, ['id' => $user['id']]);
-        $this->session->login((int) $user['id']);
-        $this->audit->log((int) $user['id'], 'auth.login', 'user', (int) $user['id']);
-        $this->user = false;
+        if ($user['totp_enabled_at'] !== null && !$this->twoFactor->isTrusted((int) $user['id'], $deviceToken)) {
+            // Pas encore connecté : nouvelle session (anti-fixation) qui ne retient que l'étape en attente.
+            $this->session->regenerate();
+            $this->session->set('2fa_pending', ['id' => (int) $user['id'], 'at' => time(), 'tries' => 0]);
+            return $user + ['2fa_pending' => true];
+        }
+        $this->complete($user, $ip, 'password');
         return $user;
+    }
+
+    /** Utilisateur dont le mot de passe a été vérifié et qui doit saisir son code, ou null. @return array<string,mixed>|null */
+    public function pendingUser(): ?array
+    {
+        $p = $this->session->get('2fa_pending');
+        if (!is_array($p) || (int) ($p['at'] ?? 0) < time() - self::PENDING_MINUTES * 60) {
+            $this->session->forget('2fa_pending');
+            return null;
+        }
+        $user = $this->db->fetch("SELECT * FROM users WHERE id = ? AND status = 'active' AND deleted_at IS NULL AND totp_enabled_at IS NOT NULL", [(int) $p['id']]);
+        if ($user === null) {
+            $this->session->forget('2fa_pending');
+        }
+        return $user;
+    }
+
+    /**
+     * Deuxième étape : code de l'application ou code de secours. Chaque erreur compte comme une tentative de connexion
+     * échouée (même blocage que le mot de passe) ; au bout de 5 erreurs, il faut retaper le mot de passe.
+     * @return array<string,mixed> l'utilisateur connecté
+     * @throws ValidationException|HttpException
+     */
+    public function completeSecondFactor(string $code, string $ip): array
+    {
+        $user = $this->pendingUser() ?? throw new ValidationException(['code' => 'Délai dépassé : reconnectez-vous.']);
+        $email = (string) $user['email'];
+        $this->guardThrottle($email, $ip);
+        $how = $this->twoFactor->verify($user, $code);
+        if ($how === null) {
+            $this->recordAttempt($email, $ip, false);
+            $this->audit->log((int) $user['id'], 'auth.2fa_failed', 'user', (int) $user['id']);
+            $p = (array) $this->session->get('2fa_pending');
+            if (++$p['tries'] >= self::PENDING_TRIES) {
+                $this->session->forget('2fa_pending');
+                throw new ValidationException(['code' => 'Trop de codes incorrects : reconnectez-vous.']);
+            }
+            $this->session->set('2fa_pending', $p);
+            throw new ValidationException(['code' => 'Code incorrect ou déjà utilisé.']);
+        }
+        $this->session->forget('2fa_pending');
+        $this->complete($user, $ip, $how);
+        if ($how === 'recovery') {
+            $left = $this->twoFactor->remainingCodes((int) $user['id']);
+            $this->notifier->notify((int) $user['id'], 'security.2fa_changed', 'Code de secours utilisé pour vous connecter', '/profile/security',
+                "Il vous reste $left code(s) de secours. Si ce n'était pas vous, changez votre mot de passe et prévenez un administrateur.");
+        }
+        return $user;
+    }
+
+    /** @param array<string,mixed> $user */
+    private function complete(array $user, string $ip, string $how): void
+    {
+        $this->recordAttempt((string) $user['email'], $ip, true);
+        $this->db->update('users', ['last_login_at' => now_utc()], ['id' => $user['id']]);
+        $this->session->login((int) $user['id']);
+        $this->audit->log((int) $user['id'], 'auth.login', 'user', (int) $user['id'], $how === 'password' ? [] : ['method' => $how === 'totp' ? 'code de l\'application' : 'code de secours']);
+        $this->user = false;
     }
 
     public function logout(): void

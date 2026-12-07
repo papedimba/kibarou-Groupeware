@@ -62,6 +62,12 @@ final class AuditLabels
         'backup.downloaded' => 'Sauvegarde téléchargée',
         'backup.key_downloaded' => 'Clé de chiffrement téléchargée',
         'backup.download_refused' => 'Téléchargement de sauvegarde refusé (mot de passe)',
+        'auth.2fa_failed' => 'Code de vérification incorrect',
+        'auth.2fa_enabled' => 'Double authentification activée',
+        'auth.2fa_disabled' => 'Double authentification désactivée',
+        'auth.2fa_codes_regenerated' => 'Nouveaux codes de secours',
+        'auth.2fa_devices_forgotten' => 'Appareils de confiance oubliés',
+        'user.2fa_reset' => 'Double authentification réinitialisée par un administrateur',
         'document.purged' => 'Document supprimé définitivement',
         'calendar.feed_generated' => 'Lien d\'abonnement au calendrier créé',
         'profile.photo_updated' => 'Photo modifiée',
@@ -70,7 +76,7 @@ final class AuditLabels
 
     private const ALERTS = ['auth.login_failed', 'auth.login_disabled', 'auth.throttled', 'user.disabled', 'user.sessions_revoked'];
 
-    private const DETAIL_KEYS = ['email' => 'Email', 'count' => 'Nombre', 'changes' => 'Champs modifiés', 'name' => 'Nom', 'status' => 'Statut'];
+    private const DETAIL_KEYS = ['email' => 'Email', 'count' => 'Nombre', 'changes' => 'Champs modifiés', 'name' => 'Nom', 'status' => 'Statut', 'method' => 'Méthode'];
 
     private const FIELDS = ['email' => 'Email', 'first_name' => 'Prénom', 'last_name' => 'Nom', 'phone' => 'Téléphone professionnel', 'phone_personal' => 'Téléphone personnel',
         'department_id' => 'Service', 'position_id' => 'Fonction', 'manager_id' => 'Responsable'];

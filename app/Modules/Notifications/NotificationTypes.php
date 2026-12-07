@@ -13,6 +13,7 @@ final class NotificationTypes
 {
     private const TYPES = [
         'security.password_changed' => ['label' => 'Mot de passe modifié', 'email' => 'immediate', 'browser' => false, 'mandatory' => true],
+        'security.2fa_changed' => ['label' => 'Double authentification modifiée', 'email' => 'immediate', 'browser' => false, 'mandatory' => true],
         'account.enabled' => ['label' => 'Compte réactivé', 'email' => 'immediate', 'browser' => false, 'mandatory' => false],
         'presence.changed' => ['label' => 'Statut modifié par un responsable', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
         'chat.message' => ['label' => 'Nouveau message', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
