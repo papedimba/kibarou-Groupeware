@@ -150,6 +150,15 @@ d'un utilisateur ferme ses sessions, pour que ses nouveaux droits s'appliquent t
 - Répondre, réagir, modifier ou supprimer : bouton « … » au survol sur PC, appui long sur téléphone. Modifier et supprimer ne sont possibles que sur ses propres messages, pendant 15 minutes.
 - **Espace disque** : *Vue d'ensemble* affiche la place occupée par les pièces jointes, avec une alerte au-delà du seuil `CHAT_STORAGE_WARN_MB` (2 000 Mo par défaut). Les fichiers ne sont pas purgés automatiquement : ils disparaissent avec la suppression de leur message.
 
+## Accueil
+Chaque personne voit à l'accueil ses compteurs (messages non lus, rendez-vous du jour, tâches en cours, demandes), ses
+raccourcis, son agenda du jour, les dernières annonces, ses tâches, son activité récente et les collègues de son service
+présents aujourd'hui ; uniquement pour les modules auxquels son rôle donne accès. Sur téléphone, une barre d'onglets en bas
+mène à l'accueil, à la messagerie, à l'agenda, aux tâches et au profil. La loupe (ou la barre de recherche en haut) cherche
+dans les personnes, messages, documents, tâches et annonces, toujours selon les droits de chacun.
+**Photo du bandeau** : déposer une photo de l'entreprise en `public/assets/img/home-hero.webp` (format WebP, environ 1600 × 500 px,
+moins de 150 Ko) ; sans ce fichier, un dégradé bleu nuit s'affiche.
+
 ## Surveillance
 L'**Accueil** d'un administrateur affiche des raccourcis et trois alertes : comptes pas encore connectés, échecs de connexion sur 24 h, emails en échec. **Administration › Vue d'ensemble** : utilisateurs actifs, connectés, échecs de connexion sur 24 h, emails en échec,
 et **État du système** : tâche planifiée, sauvegarde, clé de chiffrement, emails, mises à jour SQL, réglages de sécurité, PHP,
