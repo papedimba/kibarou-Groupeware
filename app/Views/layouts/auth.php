@@ -8,7 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($title ?? 'Connexion') ?> · Kibarou Groupware</title>
-    <link rel="icon" href="<?= e(url('favicon.svg')) ?>" type="image/svg+xml">
+    <link rel="icon" href="<?= e(url('favicon.png')) ?>" type="image/png">
     <link rel="manifest" href="<?= e(url('manifest.webmanifest')) ?>">
     <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
     <meta name="theme-color" content="#2563eb">
@@ -18,9 +18,9 @@
 <body>
 <main class="kb-auth">
     <div class="kb-auth-card">
-        <div class="kb-brand">
-            <span class="kb-brand-mark" aria-hidden="true">K</span>
-            <span>Kibarou Groupware<small>Kibarou Construction</small></span>
+        <div class="kb-auth-brand">
+            <img class="kb-auth-logo" src="<?= e(asset('img/logo.webp')) ?>" alt="Kibarou Construction" width="640" height="519">
+            <p class="kb-auth-app">Kibarou Groupware</p>
         </div>
         <?php if (!empty($flash)): ?>
             <div class="alert alert-<?= e(($flashType ?? '') === 'danger' ? 'danger' : 'success') ?> small" role="alert"><?= e($flash) ?></div>

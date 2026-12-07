@@ -37,7 +37,7 @@ const assert = require('assert');
     }
     return out;
   });
-  const leaks = cached.filter(c => !/^kb-shell-v\d+ \/(offline\.html|favicon\.svg|assets\/)/.test(c));
+  const leaks = cached.filter(c => !/^kb-shell-v\d+ \/(offline\.html|favicon\.png|assets\/)/.test(c));
   assert.deepStrictEqual(leaks, [], "rien d'autre que la coque en cache : " + leaks.join(', '));
   assert.ok(cached.length >= 10, 'coque en cache (' + cached.length + ')');
 

@@ -3,9 +3,9 @@
 // jamais une page ni une réponse de l'API (données d'utilisateur, téléphones partagés).
 'use strict';
 
-var SHELL = 'kb-shell-v1'; // à changer si la liste ci-dessous change
+var SHELL = 'kb-shell-v2'; // à changer si la liste ci-dessous change
 var SHELL_FILES = [
-    'offline.html', 'favicon.svg', 'assets/css/app.css', 'assets/js/app.js',
+    'offline.html', 'favicon.png', 'assets/img/logo.webp', 'assets/css/app.css', 'assets/js/app.js',
     'assets/vendor/bootstrap/bootstrap.min.css', 'assets/vendor/bootstrap/bootstrap.bundle.min.js', 'assets/vendor/lucide/lucide.min.js',
     'assets/vendor/inter/inter-latin-wght-normal.woff2', 'assets/vendor/inter/inter-latin-ext-wght-normal.woff2',
     'assets/img/icon-192.png', 'assets/img/badge-72.png'

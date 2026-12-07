@@ -22,7 +22,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title><?= e($title) ?> · Kibarou Groupware</title>
-    <link rel="icon" href="<?= e(url('favicon.svg')) ?>" type="image/svg+xml">
+    <link rel="icon" href="<?= e(url('favicon.png')) ?>" type="image/png">
     <link rel="manifest" href="<?= e(url('manifest.webmanifest')) ?>">
     <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
     <meta name="theme-color" content="#2563eb">
@@ -34,7 +34,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
 <div class="kb-shell">
     <aside class="kb-sidebar" id="kb-sidebar" aria-label="Navigation principale">
         <a class="kb-brand" href="<?= e(url('/')) ?>">
-            <span class="kb-brand-mark" aria-hidden="true">K</span>
+            <img class="kb-brand-logo" src="<?= e(asset('img/logo-mark.webp')) ?>" alt="" width="40" height="40">
             <span>Kibarou<small>Groupware</small></span>
         </a>
         <nav class="kb-nav">
