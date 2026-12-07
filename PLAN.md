@@ -58,6 +58,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 12. Design commun des pages | Bandeau bleu nuit et compteurs qui filtrent sur les listes, icône colorée du module partout, onglets en pastilles ; logo Kibarou Construction (connexion, menu, icônes) | ✅ |
 | 13. Téléphone et messagerie (maquette) | En-tête bleu nuit, « Bonjour » avec photo et recherche, barre du bas avec « Plus » ; messagerie : filtres et favoris, en ligne, coches de lecture, bulles vertes, fiche contact avec appel | ✅ |
 | 14. Webmail | Tuile « Webmail » (accueil, menu, « Plus ») qui ouvre le webmail cPanel connecté directement (API cPanel), sinon lien simple ; boîte réglable par l'administrateur | ✅ |
+| 15. Mails non lus | Pastille du nombre de mails non lus sur la tuile Webmail (comptage du Maildir, sans mot de passe ni lecture des mails) | ✅ |
 
 Ordre justifié : l'annuaire et les notifications sont des dépendances de la messagerie, des tâches et des workflows.
 
@@ -236,3 +237,14 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Limite connue : l'email du compte ouvre aussi sa boîte ; un administrateur qui change l'email d'un compte vers une boîte libre du domaine
   lui en donne l'accès (tracé au journal avec avant/après).
 - Tests : 342 PHPUnit (dont `WebmailTest`) ; Playwright `pages.js`, `smoke.js`, `home.js`, `chat-regressions.js`.
+- Mise en production (07/12, mises à jour 14b à 14g) : cPanel capte l'adresse `/webmail` sur tous ses domaines → route renommée `/courriel` ;
+  lien venu d'un autre site : page « Ouvrir mes mails » au lieu d'un renvoi silencieux ; arrivée directe dans Roundcube (`goto_uri`).
+  Connexion directe vérifiée en production par l'utilisateur.
+
+### Lot 15 — Mails non lus sur la tuile Webmail — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-mail-badge-15-design.md` (4 choix approuvés). Pas de migration.
+- Livré : pastille rouge (tuile de l'accueil, menu, « Plus ») mise à jour avec l'interrogation des notifications (`mail_unread`) ; comptage de
+  `new/` et de `cur/` sans drapeau `S` dans `WEBMAIL_MAILDIR` (par défaut `../mail`) ; état du système : compteur actif ou non.
+- Revue indépendante : rien de bloquant ; corrigé : nombre masqué aux lecteurs d'écran (le libellé caché suffit), commentaire de `module_meta`.
+- Limite : le compte principal cPanel (boîte rangée à la racine de `mail/`) n'a pas de pastille.
+- Tests : 345 PHPUnit ; vérifié en production par l'utilisateur.
