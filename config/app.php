@@ -54,6 +54,8 @@ return [
         'cpanel_url' => (string) Env::get('CPANEL_URL', ''),
         'cpanel_user' => (string) Env::get('CPANEL_USER', ''),
         'cpanel_token' => (string) Env::get('CPANEL_TOKEN', ''),
+        // Lot 15 : dossier des boîtes (Maildir) du compte cPanel, à côté du dossier de l'application par défaut.
+        'maildir' => (string) Env::get('WEBMAIL_MAILDIR', dirname(__DIR__, 2) . '/mail'),
     ],
     'chat' => [
         'poll' => [

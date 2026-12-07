@@ -61,7 +61,8 @@ final class SystemMonitor
         $base = array_intersect($missing, ['WEBMAIL_URL', 'WEBMAIL_DOMAIN']);
         $out[] = ['label' => 'Webmail', 'status' => $missing === [] ? 'ok' : ($base === [] ? 'warn' : 'info'),
             'detail' => match (true) {
-                $missing === [] => 'Connexion directe configurée (' . $this->app->webmail()->url() . ', boîtes @' . $this->app->webmail()->domain() . ').',
+                $missing === [] => 'Connexion directe configurée (' . $this->app->webmail()->url() . ', boîtes @' . $this->app->webmail()->domain() . '). '
+                    . ($this->app->webmail()->counterReady() ? 'Compteur de mails non lus actif.' : 'Compteur de mails non lus indisponible : dossier mail illisible (WEBMAIL_MAILDIR).'),
                 $base !== [] => 'Tuile masquée : ' . implode(', ', $base) . ' absent(s) du fichier .env.',
                 default => 'Lien simple (mot de passe demandé) : ' . implode(', ', $missing) . ' absent(s) ou vide(s) dans le fichier .env.',
             }];

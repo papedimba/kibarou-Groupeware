@@ -111,6 +111,28 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertSame([], $this->calls);
     }
 
+    public function testUnreadCounterReadsOnlyOwnInboxFlags(): void
+    {
+        $dir = sys_get_temp_dir() . '/kb-maildir-' . bin2hex(random_bytes(4));
+        foreach (['a/new/1.host', 'a/cur/2.host:2,S', 'a/cur/3.host:2,', 'a/cur/4.host:2,RS', 'b/new/9.host'] as $f) {
+            @mkdir(dirname("$dir/kibarou.test/$f"), 0777, true);
+            touch("$dir/kibarou.test/$f");
+        }
+        $this->app->db()->pdo()->rollBack();
+        $this->app = test_app([], ['webmail' => ['url' => 'https://webmail.kibarou.test', 'domain' => 'kibarou.test', 'cpanel_url' => '',
+            'cpanel_user' => '', 'cpanel_token' => '', 'maildir' => $dir]]);
+        $this->app->db()->pdo()->beginTransaction();
+        $this->createUser('a@kibarou.test');
+        $this->login('a@kibarou.test', 'Motdepasse123');
+
+        $this->assertStringContainsString('data-mail-badge>2</span>', $this->get('/')->body, 'new/1 + cur/3 sans drapeau S');
+        $this->assertSame(2, json_decode($this->get('/api/notifications')->body, true)['mail_unread']);
+        $w = $this->app->webmail();
+        $this->assertNull($w->unread(['email' => '../b@kibarou.test']), 'pas de sortie du dossier');
+        $this->assertNull($w->unread(['email' => 'zz@kibarou.test']), 'boîte absente');
+        $this->assertTrue($w->counterReady());
+    }
+
     public function testConfigToleratesAtSignAndMissingScheme(): void
     {
         $w = new \App\Modules\Webmail\WebmailService(['url' => 'webmail.kibarou.test', 'domain' => ' @Kibarou.test', 'cpanel_url' => '', 'cpanel_user' => '', 'cpanel_token' => ''],

@@ -52,7 +52,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             <?php endif; ?>
             <?php if (can('documents.use')): ?><?= $nav('/documents', 'folder-open', 'Documents') ?><?php endif; ?>
             <?php if (can('directory.view')): ?><?= $nav('/directory', 'contact', 'Annuaire') ?><?php endif; ?>
-            <?php if (!empty($webmailOn)): ?><a href="<?= e(url('/courriel')) ?>" target="_blank" rel="noopener"><i data-lucide="mail" aria-hidden="true"></i>Webmail<span class="visually-hidden"> (nouvel onglet)</span></a><?php endif; ?>
+            <?php if (!empty($webmailOn)): ?><a href="<?= e(url('/courriel')) ?>" target="_blank" rel="noopener"><i data-lucide="mail" aria-hidden="true"></i>Webmail<?= mail_badge($mailUnread ?? 0) ?><span class="visually-hidden"> (nouvel onglet)</span></a><?php endif; ?>
             <?= $nav('/profile', 'user', 'Mon profil') ?>
             <?php if (can('admin.access')): ?>
                 <div class="kb-nav-title">Administration</div>
@@ -167,7 +167,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
                 <div class="offcanvas-body">
                     <ul class="kb-tiles">
                         <?php foreach ($more as [$path, $label]): ['icon' => $icon, 'tone' => $tone] = module_meta($path); ?>
-                            <li><a class="kb-tile" href="<?= e(url($path)) ?>"<?= $path === '/courriel' ? ' target="_blank" rel="noopener"' : '' ?><?= $currentPath === $path || str_starts_with($currentPath, $path . '/') ? ' aria-current="page"' : '' ?>><span class="kb-tone kb-tone-<?= e($tone) ?>" aria-hidden="true"><i data-lucide="<?= e($icon) ?>"></i></span><?= e($label) ?><?= $path === '/courriel' ? '<span class="visually-hidden"> (nouvel onglet)</span>' : '' ?></a></li>
+                            <li><a class="kb-tile" href="<?= e(url($path)) ?>"<?= $path === '/courriel' ? ' target="_blank" rel="noopener"' : '' ?><?= $currentPath === $path || str_starts_with($currentPath, $path . '/') ? ' aria-current="page"' : '' ?>><span class="kb-tone kb-tone-<?= e($tone) ?>" aria-hidden="true"><i data-lucide="<?= e($icon) ?>"></i></span><?= e($label) ?><?= $path === '/courriel' ? mail_badge($mailUnread ?? 0) . '<span class="visually-hidden"> (nouvel onglet)</span>' : '' ?></a></li>
                         <?php endforeach; ?>
                     </ul>
                     <form method="post" action="<?= e(url('/logout')) ?>" class="mt-3">

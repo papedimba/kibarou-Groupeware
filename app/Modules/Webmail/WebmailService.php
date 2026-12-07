@@ -50,6 +50,39 @@ final class WebmailService
         return str_ends_with($box, '@' . $domain) ? $box : null;
     }
 
+    /**
+     * Mails non lus de la boîte de réception (lot 15), comptés dans le Maildir du compte cPanel sans ouvrir aucun mail :
+     * new/ = pas encore vus, cur/ sans drapeau S (« Seen ») = non lus. null : pas de boîte ou dossier illisible.
+     */
+    public function unread(array $user): ?int
+    {
+        $box = $this->mailboxFor($user);
+        $root = rtrim((string) ($this->config['maildir'] ?? ''), '/');
+        if ($box === null || $root === '') {
+            return null;
+        }
+        [$login, $domain] = explode('@', $box, 2);
+        // Aucun « .. » ni « / » : on ne sort jamais du dossier de la boîte.
+        if (!preg_match('/^[a-z0-9][a-z0-9._+-]*$/', $login) || !preg_match('/^[a-z0-9][a-z0-9.-]*$/', $domain) || str_contains($login . $domain, '..')) {
+            return null;
+        }
+        $dir = $root . '/' . $domain . '/' . $login;
+        $new = @scandir($dir . '/new');
+        $cur = @scandir($dir . '/cur');
+        if ($new === false || $cur === false) {
+            return null;
+        }
+        $unseen = static fn (string $f): bool => !str_contains((string) strstr($f, ':2,'), 'S');
+        return count(array_filter($new, static fn ($f) => $f[0] !== '.'))
+            + count(array_filter($cur, static fn ($f) => $f[0] !== '.' && $unseen($f)));
+    }
+
+    /** Le compteur de non-lus peut-il lire les boîtes du domaine ? (état du système) */
+    public function counterReady(): bool
+    {
+        return is_readable(rtrim((string) ($this->config['maildir'] ?? ''), '/') . '/' . $this->domain());
+    }
+
     public function domain(): string
     {
         // Saisie tolérée avec l'arobase (ex. @kibarouconstruction.com).

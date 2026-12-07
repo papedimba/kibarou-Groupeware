@@ -73,6 +73,14 @@
         if (label) { label.textContent = n > 0 ? ', ' + n + ' non lu' + (n > 1 ? 's' : '') : ''; }
     };
 
+    // Mails non lus du webmail (lot 15) : menu, tuile de l'accueil et feuille « Plus ».
+    var setMailBadge = function (n) {
+        document.querySelectorAll('[data-mail-badge]').forEach(function (el) { el.textContent = n > 99 ? '99+' : String(n); el.hidden = n === 0; });
+        document.querySelectorAll('[data-mail-badge-label]').forEach(function (el) {
+            el.textContent = n > 0 ? ', ' + n + ' mail' + (n > 1 ? 's' : '') + ' non lu' + (n > 1 ? 's' : '') : '';
+        });
+    };
+
     // Anti double envoi (réseau de chantier lent) : le bouton est désactivé après le premier envoi.
     // Le formulaire de la messagerie gère lui-même ses envois (chat.js).
     document.querySelectorAll('form:not([data-chat-form]):not([data-chat-delete])').forEach(function (form) {
@@ -239,6 +247,7 @@
                     badge.hidden = data.unread === 0;
                     bell.setAttribute('aria-label', 'Notifications, ' + data.unread + ' non lue' + (data.unread > 1 ? 's' : ''));
                     if (typeof data.chat_unread === 'number') { setChatBadge(data.chat_unread); }
+                    if (typeof data.mail_unread === 'number') { setMailBadge(data.mail_unread); }
                     data.items.forEach(function (item) {
                         lastId = Math.max(lastId, item.id);
                         if (item.alert) { alertUser(item); }

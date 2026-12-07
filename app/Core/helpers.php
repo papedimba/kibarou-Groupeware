@@ -206,6 +206,13 @@ function now_utc(): string
  * Le préfixe le plus long l'emporte (« /admin/users » avant « /admin »).
  * @return array{icon:string,tone:string}|null
  */
+/** Pastille des mails non lus (lot 15), tenue à jour par app.js ; masquée à zéro. */
+function mail_badge(int $n): string
+{
+    return '<span class="kb-nav-badge" data-mail-badge' . ($n > 0 ? '' : ' hidden') . '>' . ($n > 99 ? '99+' : $n) . '</span>'
+        . '<span class="visually-hidden" data-mail-badge-label>' . ($n > 0 ? ', ' . $n . ' mail' . ($n > 1 ? 's' : '') . ' non lu' . ($n > 1 ? 's' : '') : '') . '</span>';
+}
+
 function module_meta(string $path): ?array
 {
     static $modules = [

@@ -23,6 +23,7 @@ abstract class Controller
         $view->share('announcementsUnread', $current !== null && $this->app->rbac()->can($current, 'announcements.view') ? $this->app->announcements()->unreadCount((int) $current['id']) : 0);
         $view->share('workflowsTodo', $current !== null && $this->app->rbac()->can($current, 'workflows.use') ? $this->app->workflows()->todoCount($current) : 0);
         $view->share('webmailOn', $current !== null && $this->app->webmail()->mailboxFor($current) !== null);
+        $view->share('mailUnread', $current !== null ? (int) $this->app->webmail()->unread($current) : 0);
         $view->share('lastNotificationId', $current !== null ? $this->app->notifier()->lastId((int) $current['id']) : 0);
         $view->share('flash', $session->getFlash('message'));
         $view->share('flashType', $session->getFlash('type', 'success'));
