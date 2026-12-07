@@ -125,7 +125,7 @@ final class WebmailTest extends IntegrationTestCase
         $this->createUser('a@kibarou.test');
         $this->login('a@kibarou.test', 'Motdepasse123');
 
-        $this->assertStringContainsString('data-mail-badge>2</span>', $this->get('/')->body, 'new/1 + cur/3 sans drapeau S');
+        $this->assertStringContainsString('data-mail-badge aria-hidden="true">2</span>', $this->get('/')->body, 'new/1 + cur/3 sans drapeau S');
         $this->assertSame(2, json_decode($this->get('/api/notifications')->body, true)['mail_unread']);
         $w = $this->app->webmail();
         $this->assertNull($w->unread(['email' => '../b@kibarou.test']), 'pas de sortie du dossier');
