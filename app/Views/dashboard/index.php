@@ -40,7 +40,7 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
             <p class="m-0"><?= e($todayLabel) ?><span class="kb-long"> · votre espace de travail, en un seul endroit.</span></p>
         </div>
         <?php if (can('directory.view')): ?>
-            <details class="kb-hero-status">
+            <details class="kb-hero-status"<?= $errors !== [] ? ' open' : '' ?>>
                 <summary><i data-lucide="map-pin" aria-hidden="true"></i> <?= $myStatus !== null ? e($myStatus['label'] . ($myStatus['site_label'] ? ' · ' . $myStatus['site_label'] : '')) : 'Où êtes-vous aujourd\'hui ?' ?></summary>
                 <div class="kb-hero-status-panel">
                     <?= $this->partial('partials/presence_form', ['targetId' => null, 'status' => $myStatus, 'returnTo' => '/', 'errors' => $errors, 'old' => $old, 'idPrefix' => 'home']) ?>
@@ -54,7 +54,7 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
                 <li>
                     <a class="kb-counter" href="<?= e(url($c['url'])) ?>">
                         <span class="kb-tone kb-tone-<?= e($c['tone']) ?>" aria-hidden="true"><i data-lucide="<?= e($c['icon']) ?>"></i></span>
-                        <span><strong class="kb-tone-text-<?= e($c['tone']) ?>"><?= str_pad((string) min(99, $c['n']), 2, '0', STR_PAD_LEFT) ?><?= $c['n'] > 99 ? '+' : '' ?></strong><span class="kb-counter-label"><span class="kb-long"><?= e($c['label']) ?></span><span class="kb-short" aria-hidden="true"><?= e($c['short']) ?></span></span></span>
+                        <span><strong class="kb-tone-text-<?= e($c['tone']) ?>"><span aria-hidden="true"><?= str_pad((string) min(99, $c['n']), 2, '0', STR_PAD_LEFT) ?><?= $c['n'] > 99 ? '+' : '' ?></span><span class="visually-hidden"><?= (int) $c['n'] ?> </span></strong><span class="kb-counter-label"><span class="kb-long"><?= e($c['label']) ?></span><span class="kb-short" aria-hidden="true"><?= e($c['short']) ?></span></span></span>
                         <i class="kb-counter-go" data-lucide="chevron-right" aria-hidden="true"></i>
                     </a>
                 </li>
@@ -115,7 +115,7 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
                     <li class="kb-news-item" aria-roledescription="diapositive" aria-label="<?= $i + 1 ?> sur <?= count($announcements['latest']) ?>">
                         <span class="kb-news-tag"><?= (int) $an['important'] ? 'Important' : ((int) $an['pinned'] ? 'Épinglée' : 'Information') ?><?= $an['read_at'] === null ? ' · Nouveau' : '' ?></span>
                         <h3 class="h6 mt-2 mb-1"><a href="<?= e(url('/announcements/' . (int) $an['id'])) ?>"><?= e($an['title']) ?></a></h3>
-                        <p class="kb-news-text"><?= e(mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $an['body']))), 0, 160, '…')) ?></p>
+                        <p class="kb-news-text"><?= e(mb_strimwidth(trim((string) preg_replace('/\s+/u', ' ', (string) $an['body'])), 0, 160, '…')) ?></p>
                         <p class="small text-secondary m-0"><i data-lucide="calendar" aria-hidden="true"></i> Publiée le <?= e(format_date($an['published_at'], 'd/m/Y')) ?></p>
                     </li>
                 <?php endforeach; ?>
@@ -210,7 +210,7 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
 </div>
 
 <?php if ($team !== []): ?>
-    <details class="card mt-4 kb-team">
+    <details class="card mt-4 kb-team"<?= $errors !== [] ? ' open' : '' ?>>
         <summary class="card-header h6 m-0">Statut du jour de mon équipe (<?= count($team) ?>)</summary>
         <div class="card-body">
             <p class="small text-secondary">Les personnes qui ont déjà un statut valable aujourd'hui sont décochées : cochez-les seulement pour le remplacer.</p>

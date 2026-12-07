@@ -54,6 +54,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 9. Workflows | Définitions configurables (étapes, validateurs), demandes, historique ; modèles congé, matériel, véhicule, informatique | ✅ |
 | 3b. Notifications push | Alertes téléphone verrouillé / navigateur fermé (Web Push), sans texte des messages ; installation sur l'écran d'accueil | ✅ |
 | 10. Durcissement + mise en production | Double authentification facultative, sauvegardes chiffrées automatiques, état du système et alertes, page hors ligne, revue de sécurité, test de charge du polling | ✅ |
+| 11. Nouvel accueil | Bandeau « Bonjour », 4 compteurs, accès rapides, agenda du jour, annonces en carrousel, tâches, activité, collègues du service ; recherche globale ; barre d'onglets sur téléphone | ✅ |
 
 Ordre justifié : l'annuaire et les notifications sont des dépendances de la messagerie, des tâches et des workflows.
 
@@ -180,3 +181,9 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - `composer audit` : aucune vulnérabilité connue.
 - Revue de sécurité indépendante de toute l'application : rien de critique (sessions, 2FA, droits par module, CSRF, SQL, XSS, téléchargements, push, service worker jugés sains). Corrigé : une sauvegarde contenant certains caractères (😅, saut de page) ne se restaurait pas ; mot de passe redemandé (téléchargement, 2FA) soumis au même blocage que la connexion et code exigé pour télécharger une sauvegarde si la 2FA est active ; mot de passe exigé pour activer la 2FA ; sauvegardes réservées au super administrateur même si la permission est donnée à un autre rôle ; plus aucun export en clair sur le disque pendant la sauvegarde (`testReviewFixes`). Accepté : 5 échecs bloquent un email 15 minutes, quelle que soit l'adresse IP (protège contre la devinette, au prix d'un blocage possible par un collègue malveillant).
 - Tests : 332 PHPUnit ; Playwright `tests/e2e/two-factor.js` (téléphone), `tests/e2e/offline.js`, `smoke.js`.
+
+### Lot 11 — Nouvel accueil — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-accueil-11-design.md` (4 choix approuvés tels que proposés) ; plan : `docs/superpowers/plans/2026-12-07-lot11-accueil.md`. Aucune migration.
+- Livré : accueil d'après la maquette (bandeau avec statut du jour, compteurs Messages / Rendez-vous / Tâches / Demandes, accès rapides selon les droits, agenda du jour, annonces en carrousel sans défilement automatique, 5 tâches avec « Terminer », activité récente, collègues du service avec « Écrire ») ; recherche globale `/search` (personnes, messages, documents, tâches, annonces, chacun selon les droits) ; barre d'onglets en bas sur téléphone. Photo du bandeau : `public/assets/img/home-hero.webp` (dégradé en attendant).
+- Revue indépendante : 3 points importants corrigés (une invitation refusée restait dans « Mon agenda » ; le panneau du statut était coupé par le bandeau et débordait sur téléphone ; le statut ne se rouvrait pas en cas d'erreur de saisie) et mineurs traités (boutons collants des réunions masqués par la barre d'onglets, chiffres « 01 » lus « zéro un », liens de 44 px sur téléphone, code mort retiré). Accepté : quelques requêtes de comptage en plus sur l'accueil.
+- Tests : 332 PHPUnit (dont `GlobalSearchTest`) ; Playwright `tests/e2e/home.js` (ordinateur et téléphone), `smoke.js`, `workflows.js`, `meetings.js`, `tasks.js`, `announcements.js`.

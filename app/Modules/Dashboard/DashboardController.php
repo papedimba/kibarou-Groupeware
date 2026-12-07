@@ -86,7 +86,7 @@ final class DashboardController extends Controller
         );
         $out = [];
         foreach ($rows as $e) {
-            if ($e['status'] === 'cancelled' || $e['response'] === 'declined') {
+            if ($e['status'] === 'cancelled' || $e['response'] === 'no') {
                 continue;
             }
             $e['time'] = (int) $e['all_day'] ? 'Journée' : $events->toLocal((string) $e['start_at'])->format('H:i') . ' – ' . $events->toLocal((string) $e['end_at'])->format('H:i');

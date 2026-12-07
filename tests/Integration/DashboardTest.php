@@ -17,10 +17,19 @@ final class DashboardTest extends IntegrationTestCase
         $this->app->notifier()->notify($me, 'task.assigned', 'Nouvelle tâche : Couler la dalle', '/tasks');
         // Collègue du service au bureau aujourd'hui : visible avec un bouton « Écrire ».
         $db->insert('user_presence', ['user_id' => $mate, 'status' => 'office', 'start_date' => $this->app->presence()->today(), 'set_by' => $mate, 'updated_at' => now_utc()]);
+        // Invitations du jour : celle refusée (« no ») disparaît de « Mon agenda ».
+        $today = $this->app->presence()->today();
+        $mateRow = $db->fetch('SELECT * FROM users WHERE id = ?', [$mate]);
+        foreach (['Visite chantier', 'Réunion refusée'] as $title) {
+            $this->app->events()->create($mateRow, ['title' => $title, 'all_day' => '1', 'start' => $today, 'end' => $today, 'participants' => [(string) $me]]);
+        }
+        $db->run("UPDATE event_participants p JOIN events e ON e.id = p.event_id SET p.response = 'no' WHERE p.user_id = ? AND e.title = 'Réunion refusée'", [$me]);
         $this->login('chef@kibarou.test', 'Motdepasse123');
         $body = $this->get('/')->body;
+        $this->assertStringContainsString('>Visite chantier</a>', $body);
+        $this->assertStringNotContainsString('>Réunion refusée</a>', $body, 'invitation refusée absente de l\'agenda');
         $this->assertStringContainsString('Bonjour, Moussa', $body);
-        $this->assertMatchesRegularExpression('#<strong class="kb-tone-text-orange">01</strong>.*Tâches en cours#s', $body);
+        $this->assertMatchesRegularExpression('#<strong class="kb-tone-text-orange"><span aria-hidden="true">01</span><span class="visually-hidden">1 </span></strong>.*Tâches en cours#s', $body);
         $this->assertStringContainsString('Mes demandes en cours', $body);
         $this->assertStringContainsString('Couler la dalle', $body);
         $this->assertStringContainsString('Nouvelle tâche : Couler la dalle', $body, 'activité récente');

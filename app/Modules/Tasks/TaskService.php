@@ -311,12 +311,6 @@ final class TaskService
         return array_slice($this->query($visible . ' AND t.title LIKE ?', $params, "t.status = 'done', t.updated_at DESC"), 0, $limit);
     }
 
-    /** Pour l'accueil : mes tâches ouvertes, en retard et du jour d'abord. @return list<array<string,mixed>> */
-    public function myOpen(int $userId, int $limit = 5): array
-    {
-        return array_slice(array_values(array_filter($this->list($userId, 'mine'), static fn ($t) => $t['status'] !== 'done')), 0, $limit);
-    }
-
     /** Encadre-t-on au moins une personne active (onglet « Mon équipe ») ? */
     public function hasTeam(int $userId): bool
     {
