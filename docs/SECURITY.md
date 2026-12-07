@@ -82,8 +82,25 @@ l'autorisation à chaque téléchargement (`Content-Disposition: attachment`, `n
 - 6 Mo par fichier, 10 par message, 30 fichiers par minute et par personne.
 - Modification et suppression : auteur seulement, 15 minutes au plus après l'envoi, contrôlé par le serveur.
 
+## Durcissement (lot 10)
+- **Double authentification facultative** (application TOTP, RFC 6238, SHA-1, 30 s, ±1 pas). Secret chiffré (AES-256-GCM,
+  clé de l'application) ; un code déjà utilisé est refusé (`totp_last_step`) ; 10 codes de secours stockés hachés (SHA-256),
+  à usage unique ; appareil de confiance 30 jours (cookie `kb_device` HttpOnly, seule l'empreinte du jeton en base).
+  Étape de connexion : après le mot de passe, nouvelle session non connectée, 5 minutes et 5 codes au plus ; chaque code faux
+  compte comme un échec de connexion (même blocage que le mot de passe). Désactivation : mot de passe + code. Un super
+  administrateur peut la retirer d'un compte (audit `user.2fa_reset`, la personne est prévenue). Désactiver ou retirer
+  la 2FA oublie aussi les appareils de confiance et les codes de secours. La page « État du système » liste les administrateurs sans 2FA.
+- **Sauvegardes** chiffrées (AES-256-GCM, clé dérivée de `APP_KEY` ou `storage/private/app.key`, fichiers 0600) hors du dossier web ;
+  téléchargement réservé au super administrateur (`backups.manage`), mot de passe redemandé, chaque téléchargement audité ;
+  nom de fichier vérifié par motif strict (pas de chemin). Les sessions ne sont jamais sauvegardées (structure seulement).
+- **Hors ligne** : le service worker ne garde que la coque (CSS, JS, polices, icônes, page hors ligne) ; jamais une page,
+  une réponse de l'API, une photo ni un fichier (vérifié par `tests/e2e/offline.js`).
+- **Surveillance** : alerte email aux super administrateurs si `cron:run` est arrêté depuis plus d'une heure ou si la
+  sauvegarde de la nuit échoue (une par jour et par problème).
+- `composer audit` (07/12/2026) : aucune vulnérabilité connue.
+
 ## Points ouverts / recommandations
-- **2FA (TOTP)** pour les super administrateurs : recommandée, prévue au lot 10.
+- **2FA** : facultative par choix (lot 10) ; fortement recommandée aux super administrateurs.
 - **Adresse IP derrière un proxy** : seul `REMOTE_ADDR` est pris en compte. Si Likuid place un reverse proxy devant
   PHP, la limitation par IP doit lire l'en-tête du proxy de confiance (à vérifier lors du déploiement).
 - **PHPStan** à ajouter en CI (non installable dans l'environnement de développement actuel).

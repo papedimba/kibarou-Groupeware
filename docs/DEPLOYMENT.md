@@ -115,17 +115,30 @@ qu'ajouter des tables ou des colonnes).
 
 ## 8. Sauvegarde et restauration
 
-**À sauvegarder** : la base de données, `storage/private/` (fichiers des utilisateurs à partir du lot 2) et `.env`.
+**À sauvegarder** : la base de données, `storage/private/` (fichiers des utilisateurs), `.env` et la **clé de chiffrement**.
 
-- Base : sauvegardes automatiques de Likuid **[à vérifier : fréquence et durée de conservation]**, plus un export
-  hebdomadaire `mysqldump --single-transaction --routines <base> | gzip` (CRON) déposé **hors du dossier web**
-  et rapatrié hors serveur. Un script de sauvegarde chiffrée sera fourni au lot 10.
-- Restauration testée au moins une fois par trimestre :
-  1. Mettre l'application en maintenance (renommer temporairement `public/index.php`).
-  2. `gunzip < sauvegarde.sql.gz | mysql <base>` (ou import phpMyAdmin pour une petite base).
-  3. Restaurer `storage/private/` et `.env`.
-  4. `php bin/console migrate` si la sauvegarde est antérieure à une mise à jour.
-  5. Remettre `index.php` et vérifier la connexion d'un administrateur.
+- **Base (automatique, lot 10)** : `cron:run` fait chaque nuit, après 2 h (heure de `APP_TIMEZONE`), un export SQL en PHP
+  (sans `mysqldump`), compressé puis chiffré (AES-256-GCM), dans `storage/private/backups/`. Conservation : les 14 dernières,
+  puis une par semaine sur 8 semaines. En cas d'échec, les super administrateurs reçoivent un email (une fois par jour).
+  *Administration › Sauvegardes* (super administrateur, mot de passe redemandé) : liste, téléchargement, « Lancer maintenant ».
+- **Clé de chiffrement** : `APP_KEY` du `.env` (64 caractères hexadécimaux) ou, à défaut, `storage/private/app.key`
+  (créé automatiquement). **Sans elle, les sauvegardes sont illisibles** : téléchargez-la une fois depuis
+  *Administration › Sauvegardes* et gardez-la hors du serveur (coffre de mots de passe, clé USB au bureau), **séparément**
+  des fichiers de sauvegarde. Elle chiffre aussi les secrets de double authentification : ne jamais la changer.
+- **Fichiers** (`storage/private/`) : par la sauvegarde de l'hébergeur (JetBackup dans cPanel : *Fichiers › JetBackup*).
+  Vérifier dans cPanel que les sauvegardes du compte sont actives, leur fréquence et leur durée de conservation **[à confirmer avec Likuid]**,
+  et rapatrier au moins une fois par mois une archive de `storage/private/` hors serveur.
+- **Rapatriement hors serveur** : télécharger chaque semaine la dernière sauvegarde de la base (page Sauvegardes) sur un poste du bureau.
+
+**Restauration** (à tester au moins une fois par trimestre, sur une base de recette si possible) :
+1. Mettre l'application en maintenance (renommer temporairement `public/index.php`).
+2. Avec SSH : `php bin/console backup:restore storage/private/backups/kibarou-AAAAMMJJ-HHMMSS.sql.gz.kb`
+   (demande de taper `RESTAURER` ; remplace toutes les tables présentes dans la sauvegarde).
+   Sans SSH : sur un poste avec PHP, l'application et la clé (`APP_KEY` dans `.env`), `php bin/console backup:decrypt <fichier.kb> sauvegarde.sql`,
+   puis import de `sauvegarde.sql` dans phpMyAdmin. **Supprimer** `sauvegarde.sql` (en clair) aussitôt après.
+3. Restaurer `storage/private/` depuis JetBackup (même date que la base, autant que possible) et `.env`.
+4. `php bin/console migrate` si la sauvegarde est antérieure à une mise à jour.
+5. Remettre `index.php` et vérifier la connexion d'un administrateur. Les sessions ne sont pas sauvegardées : tout le monde se reconnecte.
 
 ## 9. Checklist de mise en production
 
@@ -144,7 +157,11 @@ qu'ajouter des tables ou des colonnes).
 - [ ] CRON configuré ; « dernière exécution » visible et récente dans l'administration
 - [ ] Email de test reçu (réinitialisation de mot de passe d'un compte de test)
 - [ ] Services, fonctions et comptes réels créés (aucune donnée de démonstration : `seed:demo` est refusé en production)
-- [ ] Sauvegarde automatique vérifiée et restauration testée
+- [ ] Migration 0018 appliquée ; *Administration › Sauvegardes* : « Lancer une sauvegarde maintenant » réussit
+- [ ] Clé de chiffrement téléchargée et rangée hors du serveur, séparément des sauvegardes
+- [ ] Le lendemain : sauvegarde de la nuit présente ; page *Administration* « État du système » sans point rouge
+- [ ] JetBackup (fichiers) actif dans cPanel, fréquence et conservation notées ; restauration testée (§8)
+- [ ] Double authentification activée par chaque super administrateur (*Mon profil › Double authentification*)
 - [ ] `composer audit` sans vulnérabilité connue
 - [ ] Charge de la messagerie mesurée en recette (requêtes/minute dans les journaux d'accès avec 10 à 20 personnes connectées) et comparée aux limites Likuid ; rythme `CHAT_POLL_*` ajusté si besoin
 - [ ] Test de fumée Playwright exécuté contre l'environnement de recette (avec `KB_DEMO_EMAIL` / `KB_DEMO_PASSWORD` pour l'échange à deux comptes)

@@ -42,10 +42,10 @@ Mutualisé Likuid : pas d'accès root, `exec()`/`mysqldump` peut-être indisponi
 - Migration 0018 : `users.totp_secret` (chiffré avec `APP_KEY`), `users.totp_enabled_at`, table `user_recovery_codes` (hachés), table `trusted_devices` (jeton haché, expiration 30 jours).
 - TOTP RFC 6238 (SHA-1, 30 s, 6 chiffres, tolérance ±1 pas) implémenté en PHP (pas de dépendance), anti-rejeu : un code déjà utilisé est refusé.
 - Connexion : mot de passe correct → si 2FA active (et appareil non reconnu), étape « Code de vérification » (session intermédiaire, 5 minutes, 5 essais). Personne n'est obligé de l'activer ; la page État du système indique les administrateurs qui ne l'ont pas activée (recommandation).
-- QR code généré côté serveur en SVG (sans service externe) + clé affichée pour saisie manuelle.
+- QR code dessiné dans le navigateur par une bibliothèque embarquée (qrcode-generator, MIT, sans service externe) + clé affichée pour saisie manuelle.
 
 ### 5.2 Sauvegardes
-- `cron:run` : une fois par nuit (après 2 h, heure de Bamako), export SQL en PHP (structure + données, par lots), compressé (gzip) puis chiffré (`openssl_encrypt` AES-256-GCM, clé `BACKUP_KEY` dans `.env`, générée par l'installation ou la mise à jour) ; rotation automatique.
+- `cron:run` : une fois par nuit (après 2 h, heure de Bamako), export SQL en PHP (structure + données, par lots), compressé (gzip) puis chiffré (`openssl_encrypt` AES-256-GCM, clé dérivée de `APP_KEY` du `.env` ou, à défaut, de `storage/private/app.key` créé automatiquement) ; rotation automatique.
 - Outil de restauration : `php bin/console backup:restore <fichier>` (déchiffre et importe) et `backup:decrypt` (pour importer via phpMyAdmin).
 - Page *Administration › Sauvegardes* (super administrateur ; mot de passe redemandé avant un téléchargement) : liste, taille, téléchargement, « Lancer une sauvegarde maintenant ».
 
@@ -63,7 +63,7 @@ Mutualisé Likuid : pas d'accès root, `exec()`/`mysqldump` peut-être indisponi
 
 ## 6. Tests attendus
 
-- TOTP : vecteurs de la RFC 6238 ; anti-rejeu ; codes de secours à usage unique ; appareil de confiance ; obligation pour les administrateurs ; réinitialisation auditée.
+- TOTP : vecteurs de la RFC 6238 ; anti-rejeu ; codes de secours à usage unique ; appareil de confiance ; réinitialisation auditée.
 - Sauvegarde : export → chiffrement → déchiffrement → import sur une base vide redonne les mêmes données ; rotation ; téléchargement refusé sans super administrateur.
 - Service worker : page hors ligne servie sans réseau, aucune page de données en cache (Playwright, mode hors ligne).
 - État du système : affichage et alerte (une fois par jour).

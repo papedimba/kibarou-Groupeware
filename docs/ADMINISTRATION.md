@@ -45,6 +45,18 @@ dans le journal d'audit (sans le mot de passe).
 Après 5 échecs en 15 minutes, la connexion est refusée pendant 15 minutes. Le blocage se lève seul ; une
 réinitialisation de mot de passe le lève immédiatement.
 
+## Double authentification
+Facultative pour tous. Chacun l'active dans **Mon profil › Double authentification** (Google ou Microsoft Authenticator,
+QR code) et reçoit 10 codes de secours à garder. « Se souvenir de cet appareil 30 jours » évite le code sur un téléphone personnel.
+**Téléphone perdu** : la personne se connecte avec un code de secours, puis désactive et réactive la 2FA avec son nouveau téléphone.
+Sans code de secours : un **super administrateur**, après avoir vérifié l'identité de la personne (en personne ou par téléphone),
+clique **Retirer la double authentification** sur sa fiche (audité, la personne est prévenue). Recommandé : l'activer pour tous les administrateurs.
+
+## Sauvegardes
+**Administration › Sauvegardes** (super administrateur seulement) : sauvegarde automatique de la base chaque nuit, chiffrée,
+14 jours + une par semaine sur 8 semaines. Téléchargement et clé de chiffrement : mot de passe redemandé, audité.
+Restauration : voir `docs/DEPLOYMENT.md` §8. Les fichiers (pièces jointes, documents, photos) sont sauvegardés par l'hébergeur (JetBackup).
+
 ## Sessions
 Chaque utilisateur voit ses sessions ouvertes dans **Mon profil** et peut fermer celles des autres appareils.
 L'administrateur (permission `sessions.manage`) peut tout fermer depuis la fiche d'un utilisateur. Changer les rôles
@@ -140,5 +152,7 @@ d'un utilisateur ferme ses sessions, pour que ses nouveaux droits s'appliquent t
 
 ## Surveillance
 L'**Accueil** d'un administrateur affiche des raccourcis et trois alertes : comptes pas encore connectés, échecs de connexion sur 24 h, emails en échec. **Administration › Vue d'ensemble** : utilisateurs actifs, connectés, échecs de connexion sur 24 h, emails en échec,
-et une alerte si la tâche CRON ne s'exécute plus. **Journal d'audit** : toutes les actions sensibles, en français, filtrables par type d'action.
+et **État du système** : tâche planifiée, sauvegarde, clé de chiffrement, emails, mises à jour SQL, réglages de sécurité, PHP,
+espace disque, administrateurs sans double authentification. Les super administrateurs reçoivent un email si la tâche
+planifiée est arrêtée depuis plus d'une heure ou si la sauvegarde de la nuit a échoué (au plus un par jour). **Journal d'audit** : toutes les actions sensibles, en français, filtrables par type d'action.
 Une tentative de connexion refusée apparaît « Par : Inconnu » : le nom affiché dans « Concerne » est le compte visé, pas l'auteur.
