@@ -1,6 +1,6 @@
 # Lot 16 — Comptes créés à partir des boîtes mail : conception
 
-Statut : 4 choix approuvés le 07/12/2026.
+Statut : 4 choix approuvés le 07/12/2026 ; livré et vérifié en production.
 Demande : « possible de créer automatiquement tous les utilisateurs via leur email kibarou ? » (07/12/2026).
 
 ## Choix validés

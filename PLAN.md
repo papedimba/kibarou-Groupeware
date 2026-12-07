@@ -256,5 +256,5 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
   boîtes déjà prises (email ou boîte webmail d'un compte) exclues ; boîtes d'un seul mot décochées ; invitation par email, audit `user.created`.
 - Revue indépendante : corrigé : rôle super administrateur exclu de l'import, rôle et service vérifiés une fois, erreur technique d'une boîte
   sans arrêter les autres, même boîte envoyée deux fois ignorée. Accepté : synchronisation des salons de service à chaque compte créé.
-- Non vérifié : droit du jeton cPanel de Likuid à lister les boîtes (la page affiche le refus de cPanel s'il y a lieu).
+- Vérifié en production par l'utilisateur le 07/12 (liste des boîtes lue avec le jeton cPanel).
 - Tests : 347 PHPUnit ; page vérifiée sur téléphone et ordinateur contre un faux cPanel local.
