@@ -33,25 +33,19 @@ final class BackupService
         if (!is_dir($this->dir) && !mkdir($this->dir, 0750, true) && !is_dir($this->dir)) {
             throw new \RuntimeException('Dossier des sauvegardes impossible à créer.');
         }
+        @set_time_limit(0);
         $name = 'kibarou-' . gmdate('Ymd-His') . '.sql.gz.kb';
-        $tmp = $this->dir . '/.tmp-' . bin2hex(random_bytes(6)) . '.sql.gz';
-        try {
-            $gz = gzopen($tmp, 'wb6');
-            if ($gz === false) {
-                throw new \RuntimeException('Écriture de la sauvegarde impossible.');
-            }
-            $this->dump(static fn (string $sql) => gzwrite($gz, $sql));
-            gzclose($gz);
-            // shortcut: chiffrement en mémoire (base de quelques dizaines de Mo au plus) ; passer à un chiffrement par blocs si la base dépasse ~200 Mo.
-            $data = $this->key->encrypt((string) file_get_contents($tmp), 'backup');
-            if (file_put_contents($this->dir . '/' . $name, $data, LOCK_EX) !== strlen($data)) {
-                @unlink($this->dir . '/' . $name);
-                throw new \RuntimeException('Écriture de la sauvegarde incomplète (espace disque ?).');
-            }
-            @chmod($this->dir . '/' . $name, 0600);
-        } finally {
-            @unlink($tmp);
+        // Tout en mémoire : jamais d'export en clair sur le disque, même si PHP est interrompu.
+        // shortcut: base entière en mémoire (quelques dizaines de Mo) ; passer à un chiffrement par blocs au-delà de ~200 Mo.
+        $parts = [];
+        $this->dump(static function (string $sql) use (&$parts) { $parts[] = $sql; });
+        $data = $this->key->encrypt((string) gzencode(implode('', $parts), 6), 'backup');
+        unset($parts);
+        if (file_put_contents($this->dir . '/' . $name, $data, LOCK_EX) !== strlen($data)) {
+            @unlink($this->dir . '/' . $name);
+            throw new \RuntimeException('Écriture de la sauvegarde incomplète (espace disque ?).');
         }
+        @chmod($this->dir . '/' . $name, 0600);
         $this->rotate();
         return $name;
     }
@@ -103,7 +97,8 @@ final class BackupService
         $pdo = $this->db->pdo();
         $n = 0;
         $statement = '';
-        foreach (preg_split('/\R/', $this->decrypt($file)) ?: [] as $line) {
+        // Seulement "\n" : PDO::quote l'échappe dans les valeurs, alors que \R couperait aussi sur \x0b, \x0c ou l'octet 0x85 (présent dans 😅).
+        foreach (explode("\n", $this->decrypt($file)) as $line) {
             if ($statement === '' && (trim($line) === '' || str_starts_with($line, '--'))) {
                 continue;
             }

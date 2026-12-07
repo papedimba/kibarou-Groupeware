@@ -36,13 +36,20 @@ $this->layout('layouts/app', ['title' => 'Sécurité du compte', 'breadcrumbs' =
                         <code class="kb-secret" data-totp-secret><?= e(trim(chunk_split((string) $secret, 4, ' '))) ?></code>
                     </details>
                 </li>
-                <li>Saisissez le code à 6 chiffres affiché par l'application.
-                    <form method="post" action="<?= e(url('/profile/security/enable')) ?>" class="mt-2 kb-inline-form" novalidate>
+                <li>Saisissez le code à 6 chiffres affiché par l'application, puis votre mot de passe.
+                    <form method="post" action="<?= e(url('/profile/security/enable')) ?>" class="mt-2" novalidate>
                         <?= csrf_field() ?>
-                        <label class="visually-hidden" for="code">Code à 6 chiffres</label>
-                        <input class="form-control kb-code-input<?= invalid($errors, 'code') ?>" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required>
+                        <div class="mb-2">
+                            <label class="form-label" for="code">Code à 6 chiffres</label>
+                            <input class="form-control kb-code-input<?= invalid($errors, 'code') ?>" type="text" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required>
+                            <?= field_error($errors, 'code') ?>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label" for="enable_password">Mot de passe</label>
+                            <input class="form-control kb-field-narrow<?= invalid($errors, 'enable_password') ?>" type="password" id="enable_password" name="password" autocomplete="current-password" required>
+                            <?= field_error($errors, 'enable_password') ?>
+                        </div>
                         <button class="btn btn-primary" type="submit">Activer</button>
-                        <?= field_error($errors, 'code') ?>
                     </form>
                 </li>
             </ol>

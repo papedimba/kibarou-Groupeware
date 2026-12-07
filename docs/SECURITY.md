@@ -101,6 +101,9 @@ l'autorisation à chaque téléchargement (`Content-Disposition: attachment`, `n
 
 ## Points ouverts / recommandations
 - **2FA** : facultative par choix (lot 10) ; fortement recommandée aux super administrateurs.
+- **Blocage par email** : 5 échecs (mot de passe ou code) bloquent le compte 15 minutes depuis toutes les adresses IP ;
+  quelqu'un qui connaît l'email d'un collègue peut donc le gêner. Compromis accepté (lot 10) ; le journal d'audit montre les tentatives.
+- **Changement de mot de passe** (*Mon profil*) : l'ancien mot de passe est vérifié sans limite de tentatives (session déjà ouverte).
 - **Adresse IP derrière un proxy** : seul `REMOTE_ADDR` est pris en compte. Si Likuid place un reverse proxy devant
   PHP, la limitation par IP doit lire l'en-tête du proxy de confiance (à vérifier lors du déploiement).
 - **PHPStan** à ajouter en CI (non installable dans l'environnement de développement actuel).

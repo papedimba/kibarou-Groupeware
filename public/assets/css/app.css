@@ -913,3 +913,4 @@ a.kb-doc-name:hover { text-decoration: underline; }
 .kb-code-input { font-size: 1.25rem; letter-spacing: .15em; max-width: 14rem; }
 .kb-recovery-codes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem; padding: 0; list-style: none; margin: 0; }
 .kb-recovery-codes code { font-size: 1rem; color: var(--kb-text); }
+.kb-field-narrow { max-width: 22rem; }

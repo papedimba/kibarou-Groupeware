@@ -50,12 +50,14 @@ final class AdminController extends Controller
 
     public function backups(Request $request): Response
     {
+        $this->superAdminOnly();
         return $this->view('admin/backups', ['currentPath' => '/admin/backups', 'backups' => $this->app->backups()->list(),
             'lastError' => $this->app->backups()->setting('backup_last_error')]);
     }
 
     public function runBackup(Request $request): Response
     {
+        $this->superAdminOnly();
         try {
             $name = $this->app->backups()->run();
         } catch (\Throwable $e) {
@@ -66,13 +68,15 @@ final class AdminController extends Controller
         return $this->redirect('/admin/backups', 'Sauvegarde créée.');
     }
 
-    /** Téléchargement d'une sauvegarde ou de la clé : mot de passe redemandé, noté au journal d'audit. */
+    /** Téléchargement d'une sauvegarde ou de la clé : mot de passe (et code si 2FA) redemandés, noté au journal d'audit. */
     public function downloadBackup(Request $request): Response
     {
+        $this->superAdminOnly();
         $user = $this->user();
-        if (!password_verify((string) $request->input('password', ''), (string) $user['password_hash'])) {
+        $error = $this->app->auth()->reauth($user, (string) $request->input('password', ''), $request->ip(), true, $request->str('code'));
+        if ($error !== null) {
             $this->app->audit()->log((int) $user['id'], 'backup.download_refused', null, null, []);
-            return $this->redirect('/admin/backups', 'Mot de passe incorrect.', 'danger');
+            return $this->redirect('/admin/backups', $error, 'danger');
         }
         $response = new Response();
         $response->headers['Content-Type'] = 'application/octet-stream';
@@ -89,6 +93,14 @@ final class AdminController extends Controller
         $response->file = $path;
         $response->headers['Content-Disposition'] = 'attachment; filename="' . $name . '"';
         return $response;
+    }
+
+    /** La permission backups.manage pourrait être donnée à un autre rôle : les sauvegardes restent au super administrateur. */
+    private function superAdminOnly(): void
+    {
+        if (!$this->app->rbac()->hasRole($this->user(), 'super_admin')) {
+            throw new HttpException(403);
+        }
     }
 
     /** @param array{action?:string,user_id?:int} $filters */

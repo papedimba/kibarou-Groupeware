@@ -30,9 +30,11 @@ final class TwoFactorTest extends IntegrationTestCase
         preg_match('/data-totp-secret>([A-Z2-7 ]+)</', $page, $m);
         $secret = str_replace(' ', '', $m[1]);
         $this->assertStringContainsString('otpauth://totp/', $page);
-        $this->assertRedirect($this->post('/profile/security/enable', ['code' => '000000']), '/profile/security');
+        $this->assertRedirect($this->post('/profile/security/enable', ['code' => '000000', 'password' => 'Motdepasse123']), '/profile/security');
         $this->assertNull($this->app->db()->value('SELECT totp_enabled_at FROM users WHERE id = ?', [$uid]));
-        $this->assertRedirect($this->post('/profile/security/enable', ['code' => TwoFactorService::code($secret, intdiv(time(), 30))]), '/profile/security');
+        $this->post('/profile/security/enable', ['code' => TwoFactorService::code($secret, intdiv(time(), 30)), 'password' => 'faux']);
+        $this->assertNull($this->app->db()->value('SELECT totp_enabled_at FROM users WHERE id = ?', [$uid]), 'mot de passe exigé (revue)');
+        $this->assertRedirect($this->post('/profile/security/enable', ['code' => TwoFactorService::code($secret, intdiv(time(), 30)), 'password' => 'Motdepasse123']), '/profile/security');
         $page = $this->get('/profile/security')->body;
         preg_match_all('/<li><code>([a-z2-7]{5}-[a-z2-7]{5})<\/code><\/li>/', $page, $codes);
         $this->assertCount(10, $codes[1], 'codes affichés une fois');

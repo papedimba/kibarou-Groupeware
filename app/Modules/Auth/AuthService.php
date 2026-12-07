@@ -137,6 +137,29 @@ final class AuthService
         return $user;
     }
 
+    /**
+     * Mot de passe redemandé avant une action sensible (et code de vérification si $withCode et la 2FA est active).
+     * Mêmes limites que la connexion : une session volée ne permet pas de deviner le mot de passe.
+     * @param array<string,mixed> $user
+     * @return string|null message d'erreur, null si tout est bon
+     * @throws HttpException 429 après trop d'échecs
+     */
+    public function reauth(array $user, string $password, string $ip, bool $withCode = false, string $code = ''): ?string
+    {
+        $email = (string) $user['email'];
+        $this->guardThrottle($email, $ip);
+        $error = null;
+        if (!password_verify($password, (string) $user['password_hash'])) {
+            $error = 'Mot de passe incorrect.';
+        } elseif ($withCode && $user['totp_enabled_at'] !== null && $this->twoFactor->verify($user, $code) === null) {
+            $error = 'Code de vérification incorrect ou déjà utilisé.';
+        }
+        if ($error !== null) {
+            $this->recordAttempt($email, $ip, false);
+        }
+        return $error;
+    }
+
     /** @param array<string,mixed> $user */
     private function complete(array $user, string $ip, string $how): void
     {

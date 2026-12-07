@@ -42,6 +42,7 @@ function totp(secret, offset = 0) {
   if (shots) await page.screenshot({ path: shots + '/2fa-setup.png', fullPage: true });
   const secret = (await page.$eval('[data-totp-secret]', el => el.textContent)).replace(/\s/g, '');
   await page.fill('#code', totp(secret));
+  await page.fill('#enable_password', process.env.KB_DEMO_PASSWORD);
   await page.click('form[action$="/profile/security/enable"] button');
   await page.waitForSelector('[data-recovery-codes]');
   const codes = await page.$$eval('[data-recovery-codes] code', els => els.map(e => e.textContent));

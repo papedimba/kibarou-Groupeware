@@ -37,6 +37,34 @@ final class HardeningPagesTest extends IntegrationTestCase
         $this->assertSame(1, (int) $this->app->db()->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'backup.download_refused'"));
     }
 
+    public function testReviewFixes(): void
+    {
+        $db = $this->app->db();
+        // backups.manage donné à un autre rôle : toujours refusé, réservé au super administrateur.
+        $this->createUser('adm@kibarou.test', ['admin']);
+        $db->run("INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.slug = 'admin' AND p.slug = 'backups.manage'");
+        $this->app->rbac()->flush();
+        $this->login('adm@kibarou.test', 'Motdepasse123');
+        $this->assertSame(403, $this->get('/admin/backups')->status);
+        $this->assertSame(403, $this->post('/admin/backups/download', ['what' => 'key', 'password' => 'Motdepasse123'])->status);
+        $this->post('/logout');
+
+        // Mot de passe redemandé : mêmes limites que la connexion ; code exigé si la 2FA est active.
+        $uid = $this->createUser('super@kibarou.test', ['super_admin']);
+        $this->login('super@kibarou.test', 'Motdepasse123');
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/admin/backups/download', ['what' => 'key', 'password' => 'faux' . $i]);
+        }
+        $this->assertSame(429, $this->post('/admin/backups/download', ['what' => 'key', 'password' => 'Motdepasse123'])->status);
+        $db->run("DELETE FROM login_attempts WHERE email = 'super@kibarou.test'");
+        $secret = \App\Modules\Auth\TwoFactorService::newSecret();
+        $this->app->twoFactor()->enable($db->fetch('SELECT * FROM users WHERE id = ?', [$uid]), $secret, \App\Modules\Auth\TwoFactorService::code($secret, intdiv(time(), 30)));
+        $this->assertRedirect($this->post('/admin/backups/download', ['what' => 'key', 'password' => 'Motdepasse123']), '/admin/backups');
+        $ok = $this->post('/admin/backups/download', ['what' => 'key', 'password' => 'Motdepasse123', 'code' => \App\Modules\Auth\TwoFactorService::code($secret, intdiv(time(), 30) + 1)]);
+        $this->assertSame(200, $ok->status);
+        $this->assertStringContainsString('id="bk-code"', $this->get('/admin/backups')->body);
+    }
+
     public function testAlertsOncePerDay(): void
     {
         $db = $this->app->db();

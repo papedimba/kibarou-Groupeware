@@ -23,10 +23,16 @@ $this->layout('layouts/app', ['title' => 'Sauvegardes', 'breadcrumbs' => [['Admi
                     <?php foreach ($backups as $b): ?><option value="<?= e($b['name']) ?>"><?= e(format_date($b['created_at'])) ?> — <?= e(format_bytes($b['size'])) ?></option><?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-md-<?= $currentUser['totp_enabled_at'] !== null ? '2' : '4' ?>">
                 <label class="form-label" for="bk-password">Votre mot de passe</label>
                 <input class="form-control" type="password" id="bk-password" name="password" autocomplete="current-password" required>
             </div>
+            <?php if ($currentUser['totp_enabled_at'] !== null): ?>
+                <div class="col-md-2">
+                    <label class="form-label" for="bk-code">Code</label>
+                    <input class="form-control" type="text" id="bk-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="20" required>
+                </div>
+            <?php endif; ?>
             <div class="col-md-3 d-flex flex-wrap gap-2">
                 <button class="btn btn-outline-primary" type="submit" name="what" value="backup"<?= $backups === [] ? ' disabled' : '' ?>><i data-lucide="download" aria-hidden="true"></i> Sauvegarde</button>
                 <button class="btn btn-outline-secondary" type="submit" name="what" value="key"><i data-lucide="key-round" aria-hidden="true"></i> Clé</button>

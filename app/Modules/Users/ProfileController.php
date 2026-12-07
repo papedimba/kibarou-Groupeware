@@ -124,6 +124,9 @@ final class ProfileController extends Controller
     public function enableTwoFactor(Request $request): Response
     {
         $user = $this->user();
+        if (($error = $this->app->auth()->reauth($user, (string) $request->input('password', ''), $request->ip())) !== null) {
+            return $this->back('/profile/security', ['enable_password' => $error]);
+        }
         $secret = (string) ($this->app->session()->unseal('2fa_setup')['secret'] ?? '');
         $codes = $secret === '' ? null : $this->app->twoFactor()->enable($user, $secret, $request->str('code'));
         if ($codes === null) {
@@ -140,11 +143,8 @@ final class ProfileController extends Controller
     public function disableTwoFactor(Request $request): Response
     {
         $user = $this->user();
-        if (!password_verify((string) $request->input('password', ''), (string) $user['password_hash'])) {
-            return $this->back('/profile/security', ['disable_password' => 'Mot de passe incorrect.']);
-        }
-        if ($this->app->twoFactor()->verify($user, $request->str('code')) === null) {
-            return $this->back('/profile/security', ['disable_code' => 'Code incorrect ou déjà utilisé.']);
+        if (($error = $this->app->auth()->reauth($user, (string) $request->input('password', ''), $request->ip(), true, $request->str('code'))) !== null) {
+            return $this->back('/profile/security', [str_starts_with($error, 'Mot de passe') ? 'disable_password' : 'disable_code' => $error]);
         }
         $this->app->twoFactor()->disable((int) $user['id']);
         $this->app->audit()->log((int) $user['id'], 'auth.2fa_disabled', 'user', (int) $user['id']);
@@ -159,8 +159,8 @@ final class ProfileController extends Controller
         if ($user['totp_enabled_at'] === null) {
             return $this->redirect('/profile/security');
         }
-        if (!password_verify((string) $request->input('password', ''), (string) $user['password_hash'])) {
-            return $this->back('/profile/security', ['codes_password' => 'Mot de passe incorrect.']);
+        if (($error = $this->app->auth()->reauth($user, (string) $request->input('password', ''), $request->ip())) !== null) {
+            return $this->back('/profile/security', ['codes_password' => $error]);
         }
         $this->showCodesOnce($this->app->twoFactor()->regenerateCodes((int) $user['id']));
         $this->app->audit()->log((int) $user['id'], 'auth.2fa_codes_regenerated', 'user', (int) $user['id']);

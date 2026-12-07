@@ -34,7 +34,7 @@ final class BackupServiceTest extends IntegrationTestCase
     {
         $db = $this->app->db();
         $uid = $this->createUser('sauvegarde@kibarou.test');
-        $db->update('users', ['first_name' => "L'été ; \"spécial\"\nligne 2"], ['id' => $uid]);
+        $db->update('users', ['first_name' => "L'été ; \"spécial\"\nligne 2", 'last_name' => "ok 😅 a;\x0cDROP ą х ;\x0b fin"], ['id' => $uid]);
         $db->run("INSERT INTO sessions (id, user_id, data, ip_address, user_agent, last_activity_at, created_at) VALUES (?, ?, '', '', '', UTC_TIMESTAMP(), UTC_TIMESTAMP())", [str_repeat('f', 64), $uid]);
 
         $name = $this->service()->run();
@@ -63,6 +63,7 @@ final class BackupServiceTest extends IntegrationTestCase
         }
         $this->assertGreaterThan(50, $this->service($target)->restore($this->dir . '/' . $name));
         $this->assertSame("L'été ; \"spécial\"\nligne 2", $target->value('SELECT first_name FROM users WHERE email = ?', ['sauvegarde@kibarou.test']));
+        $this->assertSame("ok 😅 a;\x0cDROP ą х ;\x0b fin", $target->value('SELECT last_name FROM users WHERE email = ?', ['sauvegarde@kibarou.test']), 'emoji et caractères de contrôle (revue)');
         $this->assertSame((int) $db->value('SELECT COUNT(*) FROM permissions'), (int) $target->value('SELECT COUNT(*) FROM permissions'));
         $this->assertSame(0, (int) $target->value('SELECT COUNT(*) FROM sessions'));
     }
