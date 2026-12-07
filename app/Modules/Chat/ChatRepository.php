@@ -81,7 +81,7 @@ final class ChatRepository
     public function conversationsFor(int $userId, int $openId = 0): array
     {
         $rows = $this->db->fetchAll(
-"SELECT c.id, c.type, c.name, c.description, c.archived_at, c.last_event_at, cm.notify, " . self::UNREAD . " AS unread,
+"SELECT c.id, c.type, c.name, c.description, c.archived_at, c.last_event_at, cm.notify, cm.favorite, " . self::UNREAD . " AS unread,
                     (SELECT le.message_id FROM chat_events le
                      WHERE le.conversation_id = c.id AND le.type = 'message' AND le.id > cm.joined_event_id ORDER BY le.id DESC LIMIT 1) AS last_message_id,
                     o.id AS other_id, o.first_name AS other_first_name, o.last_name AS other_last_name, o.avatar_path AS other_avatar_path

@@ -56,6 +56,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 10. Durcissement + mise en production | Double authentification facultative, sauvegardes chiffrées automatiques, état du système et alertes, page hors ligne, revue de sécurité, test de charge du polling | ✅ |
 | 11. Nouvel accueil | Bandeau « Bonjour », 4 compteurs, accès rapides, agenda du jour, annonces en carrousel, tâches, activité, collègues du service ; recherche globale ; barre d'onglets sur téléphone | ✅ |
 | 12. Design commun des pages | Bandeau bleu nuit et compteurs qui filtrent sur les listes, icône colorée du module partout, onglets en pastilles ; logo Kibarou Construction (connexion, menu, icônes) | ✅ |
+| 13. Téléphone et messagerie (maquette) | En-tête bleu nuit, « Bonjour » avec photo et recherche, barre du bas avec « Plus » ; messagerie : filtres et favoris, en ligne, coches de lecture, bulles vertes, fiche contact avec appel | ✅ |
 
 Ordre justifié : l'annuaire et les notifications sont des dépendances de la messagerie, des tâches et des workflows.
 
@@ -202,3 +203,14 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
   la liste, double icône sur les fiches avec photo, libellés courts et impression du bandeau, onglets qui reviennent à la ligne sur ordinateur).
 - Tests : 335 PHPUnit (dont `PageDesignTest`) ; Playwright `tests/e2e/pages.js` (26 pages, ordinateur et téléphone) et tous les parcours existants.
 - Photo du bandeau de l'accueil (07/12) : façade du siège, `public/assets/img/home-hero.webp` (1600 × 536, 92 Ko) ; voile plus marqué sur téléphone et bouton du statut assombri pour rester lisibles.
+
+### Lot 13 — Téléphone et messagerie façon maquette — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-mobile-13-design.md` (4 choix approuvés). Migration `0019_chat_favorites.sql` (étoile par membre).
+- Livré : sur téléphone, en-tête bleu nuit avec le logo ; bandeau « Bonjour » avec photo de profil et recherche (photo du siège conservée) ;
+  accès rapides sur 3 colonnes ; barre du bas Accueil · Messages · Agenda · Tâches · Plus (feuille avec les autres modules selon les droits),
+  visible sur la liste des conversations et masquée dans une conversation. Messagerie : filtres Toutes / Non lus / Groupes / Favoris, point
+  « en ligne » (activité < 5 min), ✓ envoyé et ✓✓ bleu lu en privé, mes bulles en vert, fiche contact (e-mail, téléphone, service) et bouton
+  Appeler (lien tel:). Mes tâches de l'accueil : pastille d'état colorée.
+- Hors lot (choix 4) : appels vidéo intégrés, messages vocaux, avancement en %.
+- Tests : 337 PHPUnit (dont `MobileChatTest`) ; Playwright `pages.js` (ajout messagerie et feuille « Plus »), `smoke.js`, `home.js`,
+  `chat-regressions.js`, `announcements.js`, `offline.js`.

@@ -1,6 +1,6 @@
 # Lot 13 — Téléphone et messagerie façon maquette : conception
 
-Statut : 4 choix à valider.
+Statut : 4 choix approuvés le 07/12/2026 ; livré.
 Demande : maquette de 3 écrans de téléphone (Accueil, Messagerie, Conversation) envoyée le 07/12/2026.
 
 ## 1. Constat (maquette ↔ application actuelle)

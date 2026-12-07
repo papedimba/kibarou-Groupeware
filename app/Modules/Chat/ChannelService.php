@@ -153,6 +153,13 @@ final class ChannelService
         $this->db->run('UPDATE conversation_members SET notify = ? WHERE conversation_id = ? AND user_id = ?', [$on ? 1 : 0, $cid, (int) $actor['id']]);
     }
 
+    /** Conversation favorite pour soi (filtre « Favoris » de la messagerie). @param array<string,mixed> $actor */
+    public function setFavorite(array $actor, int $cid, bool $on): void
+    {
+        $this->chat->requireMember((int) $actor['id'], $cid);
+        $this->db->run('UPDATE conversation_members SET favorite = ? WHERE conversation_id = ? AND user_id = ?', [$on ? 1 : 0, $cid, (int) $actor['id']]);
+    }
+
     /**
      * Rapproche les salons de service de l'annuaire : un salon par service, nom et état du service,
      * membres = comptes actifs du service ayant accès à la messagerie. Idempotente ; ni audit ni notification.

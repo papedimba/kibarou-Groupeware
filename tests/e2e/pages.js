@@ -1,5 +1,5 @@
 // Design commun des pages (Playwright, lot 12) : chaque page a son en-tête avec l'icône du module, les listes ont le bandeau ;
-// sur ordinateur et téléphone : aucun défilement horizontal, cibles de 44 px dans l'en-tête et les onglets, aucune erreur console ni CSP.
+// lot 13 : messagerie et feuille « Plus » ; sur ordinateur et téléphone : aucun défilement horizontal, cibles de 44 px dans l'en-tête et les onglets, aucune erreur console ni CSP.
 // Usage : KB_URL=... KB_EMAIL=... KB_PASSWORD=... node tests/e2e/pages.js (compte administrateur)
 const { chromium, devices } = require('playwright');
 const assert = require('assert');
@@ -40,6 +40,18 @@ const plain = ['/tasks/new', '/workflows/new', '/projects/new', '/admin/users/cr
     await page.click('.kb-band .kb-counter[href*="due=late"]');
     await page.waitForURL(u => u.search.includes('due=late'));
     assert.ok(await page.locator('.kb-filter-note').isVisible(), `${name} : filtre affiché`);
+    // Lot 13 : liste des conversations sans débordement ; sur téléphone, barre du bas et feuille « Plus ».
+    await page.goto(base + '/chat');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} /chat : pas de défilement horizontal`);
+    if (name === 'téléphone') {
+      assert.ok(await page.locator('.kb-tabbar').isVisible(), 'barre du bas sur la liste des conversations');
+      await page.goto(base + '/');
+      await page.click('.kb-tabbar button[data-bs-target="#kb-more"]');
+      await page.locator('#kb-more.show').waitFor();
+      assert.ok(await page.locator('#kb-more a[href$="/admin"]').isVisible(), 'feuille Plus : administration pour un administrateur');
+      await page.click('#kb-more .btn-close');
+      await page.locator('#kb-more.show').waitFor({ state: 'detached' }).catch(() => {});
+    }
   }
   assert.deepStrictEqual(problems, []);
   await browser.close();

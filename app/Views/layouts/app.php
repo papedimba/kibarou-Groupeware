@@ -25,7 +25,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
     <link rel="icon" href="<?= e(url('favicon.png')) ?>" type="image/png">
     <link rel="manifest" href="<?= e(url('manifest.webmanifest')) ?>">
     <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
-    <meta name="theme-color" content="#2563eb">
+    <meta name="theme-color" content="#0f1f3d">
     <link rel="stylesheet" href="<?= e(asset('vendor/bootstrap/bootstrap.min.css')) ?>">
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
 </head>
@@ -74,6 +74,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             <button type="button" class="btn btn-light kb-menu-btn" data-kb-toggle="sidebar" aria-controls="kb-sidebar" aria-expanded="false" aria-label="Ouvrir le menu">
                 <i data-lucide="menu" aria-hidden="true"></i>
             </button>
+            <a class="kb-header-brand" href="<?= e(url('/')) ?>" aria-label="Accueil Kibarou Groupware"><img src="<?= e(asset('img/logo-mark.webp')) ?>" alt="" width="32" height="32"><span>Kibarou<small>Groupware</small></span></a>
             <p class="kb-header-title" aria-hidden="true"><?= e($title) ?></p>
             <nav aria-label="Fil d'Ariane">
                 <ol class="breadcrumb">
@@ -139,16 +140,40 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             ?>
             <?= $content ?>
         </main>
-        <?php if (!str_starts_with($currentPath, '/chat')): ?>
+        <?php if (empty($hideTabbar)): ?>
             <?php $tab = static fn (string $path, string $icon, string $label, string $badge = '') => '<a href="' . e(url($path)) . '"'
-                . (($path === '/' ? $currentPath === '/' : str_starts_with($currentPath, $path)) ? ' class="active" aria-current="page"' : '') . '><i data-lucide="' . e($icon) . '" aria-hidden="true"></i>' . e($label) . $badge . '</a>'; ?>
+                . (($path === '/' ? $currentPath === '/' : str_starts_with($currentPath, $path)) ? ' class="active" aria-current="page"' : '') . '><i data-lucide="' . e($icon) . '" aria-hidden="true"></i>' . e($label) . $badge . '</a>';
+            // « Plus » : tous les autres modules (lot 13) ; actif hors des quatre onglets.
+            $more = array_filter([
+                ['/meetings', 'Réunions', can('calendar.use')], ['/projects', 'Projets', can('tasks.use')], ['/workflows', 'Demandes', can('workflows.use')],
+                ['/announcements', 'Annonces', can('announcements.view')], ['/documents', 'Documents', can('documents.use')], ['/directory', 'Annuaire', can('directory.view')],
+                ['/notifications', 'Notifications', true], ['/profile', 'Mon profil', true], ['/admin', 'Administration', can('admin.access')],
+            ], static fn ($t) => $t[2]);
+            $moreActive = $currentPath !== '/' && !preg_match('#^/(chat|calendar|tasks)(/|$)#', $currentPath); ?>
             <nav class="kb-tabbar" aria-label="Navigation rapide">
                 <?= $tab('/', 'house', 'Accueil') ?>
                 <?php if (can('chat.use')): ?><?= $tab('/chat', 'message-square', 'Messages', ($chatUnread ?? 0) > 0 ? '<span class="kb-tab-badge">' . ((int) $chatUnread > 99 ? '99+' : (int) $chatUnread) . '</span><span class="visually-hidden">, ' . (int) $chatUnread . ' non lu(s)</span>' : '') ?><?php endif; ?>
                 <?php if (can('calendar.use')): ?><?= $tab('/calendar', 'calendar-days', 'Agenda') ?><?php endif; ?>
                 <?php if (can('tasks.use')): ?><?= $tab('/tasks', 'list-checks', 'Tâches') ?><?php endif; ?>
-                <?= $tab('/profile', 'user', 'Profil') ?>
+                <button type="button" class="<?= $moreActive ? 'active' : '' ?>" data-bs-toggle="offcanvas" data-bs-target="#kb-more" aria-controls="kb-more"<?= $moreActive ? ' aria-current="page"' : '' ?>><i data-lucide="layout-grid" aria-hidden="true"></i>Plus</button>
             </nav>
+            <div class="offcanvas offcanvas-bottom kb-more" tabindex="-1" id="kb-more" aria-labelledby="kb-more-title">
+                <div class="offcanvas-header">
+                    <h2 class="offcanvas-title h5" id="kb-more-title">Tous les modules</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer"></button>
+                </div>
+                <div class="offcanvas-body">
+                    <ul class="kb-tiles">
+                        <?php foreach ($more as [$path, $label]): ['icon' => $icon, 'tone' => $tone] = module_meta($path); ?>
+                            <li><a class="kb-tile" href="<?= e(url($path)) ?>"<?= $currentPath === $path || str_starts_with($currentPath, $path . '/') ? ' aria-current="page"' : '' ?>><span class="kb-tone kb-tone-<?= e($tone) ?>" aria-hidden="true"><i data-lucide="<?= e($icon) ?>"></i></span><?= e($label) ?></a></li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <form method="post" action="<?= e(url('/logout')) ?>" class="mt-3">
+                        <?= csrf_field() ?>
+                        <button class="btn btn-outline-danger w-100" type="submit"><i data-lucide="log-out" aria-hidden="true"></i> Se déconnecter</button>
+                    </form>
+                </div>
+            </div>
         <?php endif; ?>
     </div>
 </div>

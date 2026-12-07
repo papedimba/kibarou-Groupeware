@@ -233,6 +233,7 @@ return static function (Router $r): void {
             $r->post('/chat/channels/{id}/archive', [ChannelController::class, 'archive']);
             $r->post('/chat/channels/{id}/unarchive', [ChannelController::class, 'unarchive']);
             $r->post('/chat/{id}/notify', [ChatController::class, 'notify']);
+            $r->post('/chat/{id}/favorite', [ChatController::class, 'favorite']);
             $r->get('/chat/{id}', [ChatController::class, 'show']);
             $r->post('/chat/{id}', [ChatController::class, 'send']);
             $r->post('/chat/{id}/members', [ChatController::class, 'addMembers']);

@@ -15,13 +15,13 @@ final class ChatController extends Controller
 {
     public function index(Request $request): Response
     {
-        return $this->page(null);
+        return $this->page(null, null, $request->str('f'));
     }
 
     public function show(Request $request): Response
     {
         $around = $request->int('around');
-        return $this->page($this->id($request), $around > 0 ? $around : null);
+        return $this->page($this->id($request), $around > 0 ? $around : null, $request->str('f'));
     }
 
     /** Recherche dans mes messages (page complète, fonctionne sans JavaScript). */
@@ -95,6 +95,14 @@ final class ChatController extends Controller
         $on = $request->str('on') === '1';
         $this->app->channels()->setNotify($this->user(), $this->id($request), $on);
         return $this->redirect('/chat/' . $this->id($request), $on ? 'Alertes activées pour cette conversation.' : 'Alertes coupées pour cette conversation.');
+    }
+
+    /** Étoile « Favoris » de l'en-tête de conversation. */
+    public function favorite(Request $request): Response
+    {
+        $on = $request->str('on') === '1';
+        $this->app->channels()->setFavorite($this->user(), $this->id($request), $on);
+        return $this->redirect('/chat/' . $this->id($request), $on ? 'Conversation ajoutée aux favoris.' : 'Conversation retirée des favoris.');
     }
 
     public function leave(Request $request): Response
@@ -264,11 +272,21 @@ final class ChatController extends Controller
         return $this->redirect('/chat/' . $cid, $done);
     }
 
-    private function page(?int $cid, ?int $around = null): Response
+    /** Filtres de la liste des conversations (pastilles), la conversation ouverte reste toujours affichée. */
+    public const FILTERS = ['' => 'Toutes', 'unread' => 'Non lus', 'groups' => 'Groupes', 'favorites' => 'Favoris'];
+
+    private function page(?int $cid, ?int $around = null, string $filter = ''): Response
     {
         $me = (int) $this->user()['id'];
         $repo = new ChatRepository($this->app->db());
-        $data = ['currentPath' => '/chat', 'conversations' => $repo->conversationsFor($me, $cid ?? 0), 'conversation' => null, 'target' => 0, 'hasMoreAfter' => false,
+        $all = $repo->conversationsFor($me, $cid ?? 0);
+        $filter = isset(self::FILTERS[$filter]) ? $filter : '';
+        $keep = static fn ($c) => (int) $c['id'] === $cid || match ($filter) {
+            'unread' => $c['unread'] > 0, 'groups' => $c['type'] !== 'direct', 'favorites' => (int) $c['favorite'] === 1, default => true,
+        };
+        $data = ['currentPath' => '/chat', 'conversations' => array_values(array_filter($all, $keep)), 'conversation' => null, 'target' => 0, 'hasMoreAfter' => false,
+            'filter' => $filter, 'unreadConversations' => count(array_filter($all, static fn ($c) => $c['unread'] > 0 && (int) $c['id'] !== $cid)),
+            'online' => $this->app->presence()->onlineIds(),
             'poll' => (array) $this->app->config('chat.poll'), 'since' => (int) $this->app->db()->value('SELECT COALESCE(MAX(id), 0) FROM chat_events')];
         if ($cid !== null) {
             $membership = $this->app->chat()->requireMember($me, $cid);
@@ -297,6 +315,9 @@ final class ChatController extends Controller
             $data['lastEventId'] = $events !== [] ? (int) end($events)['id'] : (int) $membership['joined_event_id'];
             $data['canManage'] = $this->app->channels()->canManage($this->user(), $membership);
             $data['people'] = $membership['type'] === 'group' ? (new UserRepository($this->app->db()))->options() : [];
+            // Fiche contact d'une conversation privée : coordonnées professionnelles, comme dans l'annuaire.
+            $data['contact'] = $membership['type'] === 'direct' && can('directory.view')
+                ? (new \App\Modules\Directory\DirectoryRepository($this->app->db()))->find((int) $current['other_id']) : null;
         }
         return $this->view('chat/index', $data);
     }

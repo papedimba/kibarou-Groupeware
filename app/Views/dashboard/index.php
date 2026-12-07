@@ -29,9 +29,12 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
 ?>
 <section class="kb-hero<?= $hasPhoto ? ' kb-hero-photo' : '' ?>" aria-labelledby="hello">
     <div class="kb-hero-head">
-        <div>
-            <h1 id="hello">Bonjour, <?= e($currentUser['first_name']) ?></h1>
-            <p class="m-0"><?= e($todayLabel) ?><span class="kb-long"> · votre espace de travail, en un seul endroit.</span></p>
+        <div class="kb-hero-hello">
+            <?= avatar($currentUser, 'kb-hero-avatar') ?>
+            <div>
+                <h1 id="hello">Bonjour, <?= e($currentUser['first_name']) ?></h1>
+                <p class="m-0"><?= e($todayLabel) ?><span class="kb-long"> · votre espace de travail, en un seul endroit.</span></p>
+            </div>
         </div>
         <?php if (can('directory.view')): ?>
             <details class="kb-hero-status"<?= $errors !== [] ? ' open' : '' ?>>
@@ -42,6 +45,11 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
             </details>
         <?php endif; ?>
     </div>
+    <form class="kb-hero-search" method="get" action="<?= e(url('/search')) ?>" role="search">
+        <label class="visually-hidden" for="kb-hero-q">Rechercher</label>
+        <i data-lucide="search" aria-hidden="true"></i>
+        <input class="form-control" type="search" id="kb-hero-q" name="q" placeholder="Rechercher un message, un document, un contact…" maxlength="100" autocomplete="off">
+    </form>
     <?php if ($counters !== []): ?>
         <?= $this->partial('partials/counters', ['counters' => $counters]) ?>
     <?php endif; ?>
@@ -134,9 +142,9 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
                                 <a href="<?= e(url('/tasks/' . (int) $t['id'])) ?>"><?= e($t['title']) ?></a>
                                 <span class="kb-home-task-meta">
                                     <?php if ($due !== null): ?><span class="kb-due <?= $due[1] !== '' ? 'kb-due-' . e($due[1]) : '' ?>"><i data-lucide="calendar" aria-hidden="true"></i> <?= e($due[0]) ?></span><?php endif; ?>
-                                    <span class="kb-badge kb-badge-muted"><?= e(TaskService::STATUSES[$t['status']] ?? $t['status']) ?></span>
                                 </span>
                             </span>
+                            <span class="kb-task-state kb-task-state-<?= e($t['status']) ?>"><?= e(TaskService::STATUSES[$t['status']] ?? $t['status']) ?></span>
                         </li>
                     <?php endforeach; ?>
                 </ul>

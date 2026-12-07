@@ -5,13 +5,14 @@
  * @var list<array<string,mixed>> $conversations @var array<string,mixed>|null $conversation
  */
 $title = $conversation !== null ? (string) $conversation['title'] : 'Messagerie';
-$this->layout('layouts/app', ['title' => $title, 'breadcrumbs' => $conversation !== null ? [['Messagerie', '/chat'], [$title, null]] : [['Messagerie', null]]]);
+// Téléphone : barre du bas sur la liste, masquée dans une conversation ouverte (place pour la saisie).
+$this->layout('layouts/app', ['title' => $title, 'hideTabbar' => $conversation !== null, 'breadcrumbs' => $conversation !== null ? [['Messagerie', '/chat'], [$title, null]] : [['Messagerie', null]]]);
 $me = (int) $currentUser['id'];
 ?>
 <div class="kb-chat<?= $conversation !== null ? ' has-conversation' : '' ?>" data-chat data-since="<?= (int) $since ?>"
      data-poll-active="<?= (int) $poll['active_ms'] ?>" data-poll-idle="<?= (int) $poll['idle_ms'] ?>" data-poll-background="<?= (int) $poll['background_ms'] ?>">
     <section class="kb-chat-sidebar" aria-label="Conversations">
-        <?= $this->partial('chat/_list', ['conversations' => $conversations, 'conversation' => $conversation]) ?>
+        <?= $this->partial('chat/_list', ['conversations' => $conversations, 'conversation' => $conversation, 'filter' => $filter, 'unreadConversations' => $unreadConversations, 'online' => $online]) ?>
     </section>
 
     <?php if ($conversation === null): ?>
@@ -35,17 +36,27 @@ $me = (int) $currentUser['id'];
                 <a class="btn btn-light kb-chat-back" href="<?= e(url('/chat')) ?>" aria-label="Retour aux conversations"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
                 <?php if ($isGroup): ?>
                     <span class="kb-avatar kb-avatar-group" aria-hidden="true"><i data-lucide="<?= $type === 'channel' ? 'hash' : ($type === 'department' ? 'building-2' : 'users') ?>"></i></span>
-                <?php else: ?>
-                    <?= avatar(['id' => $conversation['other_id'], 'first_name' => $conversation['other_first_name'], 'last_name' => $conversation['other_last_name'], 'avatar_path' => $conversation['other_avatar_path']]) ?>
+                <?php else: $otherOnline = isset($online[(int) $conversation['other_id']]); ?>
+                    <span class="kb-people-avatar"><?= avatar(['id' => $conversation['other_id'], 'first_name' => $conversation['other_first_name'], 'last_name' => $conversation['other_last_name'], 'avatar_path' => $conversation['other_avatar_path']]) ?><?php if ($otherOnline): ?><span class="kb-online-dot"></span><?php endif; ?></span>
                 <?php endif; ?>
                 <div class="kb-chat-head-text">
                     <h2 class="kb-chat-title" id="chat-title"><?= e($conversation['title']) ?></h2>
                     <?php if ($isGroup): ?>
                         <span class="kb-chat-sub"><?= $type === 'department' ? 'Salon du service · ' : '' ?><?= count($members) ?> membre<?= count($members) > 1 ? 's' : '' ?><?= !empty($conversation['description']) ? ' · ' . e($conversation['description']) : '' ?></span>
-                    <?php elseif (can('directory.view')): ?>
-                        <a class="kb-chat-sub" href="<?= e(url('/directory/' . (int) $conversation['other_id'])) ?>">Voir la fiche</a>
+                    <?php elseif ($contact !== null): ?>
+                        <button type="button" class="kb-chat-sub kb-chat-info-btn" data-bs-toggle="offcanvas" data-bs-target="#kb-contact" aria-controls="kb-contact"><?= $otherOnline ? 'En ligne · ' : '' ?>Infos du contact</button>
+                    <?php elseif ($otherOnline): ?>
+                        <span class="kb-chat-sub">En ligne</span>
                     <?php endif; ?>
                 </div>
+                <?php if (!empty($contact['phone'])): ?>
+                    <a class="btn btn-light kb-chat-icon-btn" href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string) $contact['phone'])) ?>" aria-label="Appeler <?= e($conversation['title']) ?>" title="Appeler"><i data-lucide="phone" aria-hidden="true"></i></a>
+                <?php endif; ?>
+                <form method="post" action="<?= e(url("/chat/$cid/favorite")) ?>" class="kb-chat-notify">
+                    <?= csrf_field() ?>
+                    <input type="hidden" name="on" value="<?= (int) $conversation['favorite'] === 1 ? '0' : '1' ?>">
+                    <button type="submit" class="btn btn-light kb-chat-icon-btn<?= (int) $conversation['favorite'] === 1 ? ' is-on' : '' ?>" aria-pressed="<?= (int) $conversation['favorite'] === 1 ? 'true' : 'false' ?>" aria-label="Favori" title="<?= (int) $conversation['favorite'] === 1 ? 'Retirer des favoris' : 'Ajouter aux favoris' ?>"><i data-lucide="star" aria-hidden="true"></i></button>
+                </form>
                 <form method="post" action="<?= e(url("/chat/$cid/notify")) ?>" class="kb-chat-notify">
                     <?= csrf_field() ?>
                     <input type="hidden" name="on" value="<?= (int) $conversation['notify'] === 1 ? '0' : '1' ?>">
@@ -158,5 +169,34 @@ $me = (int) $currentUser['id'];
                 <button type="submit">Supprimer</button>
             </form>
         </section>
+        <?php if ($contact !== null): $who = trim($contact['first_name'] . ' ' . $contact['last_name']); ?>
+            <div class="offcanvas offcanvas-end kb-contact" tabindex="-1" id="kb-contact" aria-labelledby="kb-contact-title">
+                <div class="offcanvas-header">
+                    <h2 class="offcanvas-title h5" id="kb-contact-title">Informations sur le contact</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Fermer"></button>
+                </div>
+                <div class="offcanvas-body">
+                    <div class="kb-contact-who">
+                        <span class="kb-people-avatar"><?= avatar($contact, 'kb-avatar-lg') ?><?php if ($otherOnline): ?><span class="kb-online-dot"></span><?php endif; ?></span>
+                        <div>
+                            <p class="kb-contact-name"><?= e($who) ?></p>
+                            <?php if (!empty($contact['position_title'])): ?><p class="kb-contact-line"><?= e($contact['position_title']) ?></p><?php endif; ?>
+                            <p class="kb-contact-line"><?= $otherOnline ? 'En ligne' : 'Hors ligne' ?></p>
+                        </div>
+                    </div>
+                    <div class="kb-contact-actions">
+                        <button type="button" class="btn btn-light" data-bs-dismiss="offcanvas"><i data-lucide="message-square" aria-hidden="true"></i>Message</button>
+                        <?php if (!empty($contact['phone'])): ?><a class="btn btn-light" href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string) $contact['phone'])) ?>"><i data-lucide="phone" aria-hidden="true"></i>Appeler</a><?php endif; ?>
+                        <a class="btn btn-light" href="mailto:<?= e($contact['email']) ?>"><i data-lucide="mail" aria-hidden="true"></i>E-mail</a>
+                    </div>
+                    <dl class="kb-contact-list">
+                        <dt><i data-lucide="mail" aria-hidden="true"></i>E-mail</dt><dd><a href="mailto:<?= e($contact['email']) ?>"><?= e($contact['email']) ?></a></dd>
+                        <?php if (!empty($contact['phone'])): ?><dt><i data-lucide="phone" aria-hidden="true"></i>Téléphone</dt><dd><a href="tel:<?= e(preg_replace('/[^0-9+]/', '', (string) $contact['phone'])) ?>"><?= e($contact['phone']) ?></a></dd><?php endif; ?>
+                        <?php if (!empty($contact['department_name'])): ?><dt><i data-lucide="building-2" aria-hidden="true"></i>Service</dt><dd><?= e($contact['department_name']) ?></dd><?php endif; ?>
+                    </dl>
+                    <a class="btn btn-outline-primary w-100" href="<?= e(url('/directory/' . (int) $contact['id'])) ?>">Voir la fiche complète</a>
+                </div>
+            </div>
+        <?php endif; ?>
     <?php endif; ?>
 </div>

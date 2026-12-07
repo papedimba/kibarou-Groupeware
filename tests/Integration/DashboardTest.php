@@ -37,7 +37,7 @@ final class DashboardTest extends IntegrationTestCase
         $this->assertStringContainsString('/chat/with/' . $mate, $body);
         $this->assertStringNotContainsString('Hors Service', $body, 'un autre service n\'apparaît pas');
         $this->assertStringContainsString('class="kb-tabbar"', $body);
-        $this->assertStringNotContainsString('class="kb-tabbar"', $this->get('/chat')->body, 'pas d\'onglets dans la messagerie');
+        $this->assertStringContainsString('class="kb-tabbar"', $this->get('/chat')->body, 'onglets sur la liste des conversations (lot 13)');
     }
 
     public function testDashboardShowsAdminContact(): void

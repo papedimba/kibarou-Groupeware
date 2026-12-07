@@ -392,10 +392,13 @@
     function updateListItem(ev, unread) {
         if (!list || ev.type !== 'message') { return; }
         var item = list.querySelector('[data-conversation-id="' + ev.conversation_id + '"]');
+        var filter = list.getAttribute('data-filter') || '';
+        // Filtres Groupes / Favoris : une conversation absente de la page n'y appartient pas forcément ; elle apparaîtra au rechargement.
+        if (!item && (filter === 'groups' || filter === 'favorites')) { return; }
         if (!item) {
             // shortcut: conversation inconnue de la page : élément minimal au nom de l'expéditeur ; le nom d'un groupe s'affichera au rechargement.
             var li = document.createElement('li'), a = document.createElement('a');
-            a.className = 'kb-chat-item'; a.href = base + 'chat/' + ev.conversation_id; a.setAttribute('data-conversation-id', String(ev.conversation_id));
+            a.className = 'kb-chat-item'; a.href = base + 'chat/' + ev.conversation_id + (filter ? '?f=' + filter : ''); a.setAttribute('data-conversation-id', String(ev.conversation_id));
             var text = document.createElement('span'); text.className = 'kb-chat-item-text';
             var title = document.createElement('span'); title.className = 'kb-chat-item-title'; title.textContent = ev.sender_name || 'Nouvelle conversation';
             var lastLine = document.createElement('span'); lastLine.className = 'kb-chat-item-last';
