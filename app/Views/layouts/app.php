@@ -155,7 +155,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
                 <?php if (can('chat.use')): ?><?= $tab('/chat', 'message-square', 'Messages', ($chatUnread ?? 0) > 0 ? '<span class="kb-tab-badge">' . ((int) $chatUnread > 99 ? '99+' : (int) $chatUnread) . '</span><span class="visually-hidden">, ' . (int) $chatUnread . ' non lu(s)</span>' : '') ?><?php endif; ?>
                 <?php if (can('calendar.use')): ?><?= $tab('/calendar', 'calendar-days', 'Agenda') ?><?php endif; ?>
                 <?php if (can('tasks.use')): ?><?= $tab('/tasks', 'list-checks', 'Tâches') ?><?php endif; ?>
-                <button type="button" class="<?= $moreActive ? 'active' : '' ?>" data-bs-toggle="offcanvas" data-bs-target="#kb-more" aria-controls="kb-more"<?= $moreActive ? ' aria-current="page"' : '' ?>><i data-lucide="layout-grid" aria-hidden="true"></i>Plus</button>
+                <button type="button" class="<?= $moreActive ? 'active' : '' ?>" data-bs-toggle="offcanvas" data-bs-target="#kb-more" aria-controls="kb-more" aria-haspopup="dialog"<?= $moreActive ? ' aria-current="page"' : '' ?>><i data-lucide="layout-grid" aria-hidden="true"></i>Plus</button>
             </nav>
             <div class="offcanvas offcanvas-bottom kb-more" tabindex="-1" id="kb-more" aria-labelledby="kb-more-title">
                 <div class="offcanvas-header">

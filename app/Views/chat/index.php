@@ -33,7 +33,7 @@ $me = (int) $currentUser['id'];
         <section class="kb-chat-conversation" aria-labelledby="chat-title"
                  data-chat-conversation="<?= $cid ?>" data-type="<?= e($type) ?>" data-me="<?= $me ?>" data-group="<?= $isGroup ? '1' : '0' ?>" data-has-more="<?= count($events) >= 50 || $target ? '1' : '0' ?>"<?= $hasMoreAfter ? ' data-around="1"' : '' ?> data-last-event="<?= (int) $lastEventId ?>">
             <header class="kb-chat-head">
-                <a class="btn btn-light kb-chat-back" href="<?= e(url('/chat')) ?>" aria-label="Retour aux conversations"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
+                <a class="btn btn-light kb-chat-back" href="<?= e(url('/chat') . ($filter !== '' ? '?f=' . $filter : '')) ?>" aria-label="Retour aux conversations"><i data-lucide="arrow-left" aria-hidden="true"></i></a>
                 <?php if ($isGroup): ?>
                     <span class="kb-avatar kb-avatar-group" aria-hidden="true"><i data-lucide="<?= $type === 'channel' ? 'hash' : ($type === 'department' ? 'building-2' : 'users') ?>"></i></span>
                 <?php else: $otherOnline = isset($online[(int) $conversation['other_id']]); ?>
@@ -55,6 +55,7 @@ $me = (int) $currentUser['id'];
                 <form method="post" action="<?= e(url("/chat/$cid/favorite")) ?>" class="kb-chat-notify">
                     <?= csrf_field() ?>
                     <input type="hidden" name="on" value="<?= (int) $conversation['favorite'] === 1 ? '0' : '1' ?>">
+                    <?php if ($filter !== ''): ?><input type="hidden" name="f" value="<?= e($filter) ?>"><?php endif; ?>
                     <button type="submit" class="btn btn-light kb-chat-icon-btn<?= (int) $conversation['favorite'] === 1 ? ' is-on' : '' ?>" aria-pressed="<?= (int) $conversation['favorite'] === 1 ? 'true' : 'false' ?>" aria-label="Favori" title="<?= (int) $conversation['favorite'] === 1 ? 'Retirer des favoris' : 'Ajouter aux favoris' ?>"><i data-lucide="star" aria-hidden="true"></i></button>
                 </form>
                 <form method="post" action="<?= e(url("/chat/$cid/notify")) ?>" class="kb-chat-notify">

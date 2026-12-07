@@ -35,7 +35,7 @@ final class MobileChatTest extends IntegrationTestCase
         $this->assertStringNotContainsString('>Awa Diarra<', $groups);
         $this->assertStringContainsString('Aucun favori', $this->get('/chat', ['f' => 'favorites'])->body);
 
-        $this->assertRedirect($this->post("/chat/$direct/favorite", ['on' => '1']), "/chat/$direct");
+        $this->assertRedirect($this->post("/chat/$direct/favorite", ['on' => '1', 'f' => 'unread']), "/chat/$direct?f=unread", 'le filtre est conservé');
         $fav = $this->get('/chat', ['f' => 'favorites'])->body;
         $this->assertStringContainsString('Awa Diarra', $fav);
         $this->assertStringContainsString('href="/chat/' . $direct . '?f=favorites"', $fav, 'le filtre suit la conversation choisie');

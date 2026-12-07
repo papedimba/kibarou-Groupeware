@@ -102,7 +102,8 @@ final class ChatController extends Controller
     {
         $on = $request->str('on') === '1';
         $this->app->channels()->setFavorite($this->user(), $this->id($request), $on);
-        return $this->redirect('/chat/' . $this->id($request), $on ? 'Conversation ajoutée aux favoris.' : 'Conversation retirée des favoris.');
+        $f = $request->str('f');
+        return $this->redirect('/chat/' . $this->id($request) . (isset(self::FILTERS[$f]) && $f !== '' ? '?f=' . $f : ''), $on ? 'Conversation ajoutée aux favoris.' : 'Conversation retirée des favoris.');
     }
 
     public function leave(Request $request): Response
@@ -286,7 +287,8 @@ final class ChatController extends Controller
         };
         $data = ['currentPath' => '/chat', 'conversations' => array_values(array_filter($all, $keep)), 'conversation' => null, 'target' => 0, 'hasMoreAfter' => false,
             'filter' => $filter, 'unreadConversations' => count(array_filter($all, static fn ($c) => $c['unread'] > 0 && (int) $c['id'] !== $cid)),
-            'online' => $this->app->presence()->onlineIds(),
+            // Présence en ligne : même règle que l'annuaire.
+            'online' => can('directory.view') ? $this->app->presence()->onlineIds() : [],
             'poll' => (array) $this->app->config('chat.poll'), 'since' => (int) $this->app->db()->value('SELECT COALESCE(MAX(id), 0) FROM chat_events')];
         if ($cid !== null) {
             $membership = $this->app->chat()->requireMember($me, $cid);

@@ -394,7 +394,7 @@
         var item = list.querySelector('[data-conversation-id="' + ev.conversation_id + '"]');
         var filter = list.getAttribute('data-filter') || '';
         // Filtres Groupes / Favoris : une conversation absente de la page n'y appartient pas forcément ; elle apparaîtra au rechargement.
-        if (!item && (filter === 'groups' || filter === 'favorites')) { return; }
+        if (!item && (filter === 'groups' || filter === 'favorites' || (filter === 'unread' && !(unread && unread[ev.conversation_id] > 0)))) { return; }
         if (!item) {
             // shortcut: conversation inconnue de la page : élément minimal au nom de l'expéditeur ; le nom d'un groupe s'affichera au rechargement.
             var li = document.createElement('li'), a = document.createElement('a');
@@ -424,6 +424,16 @@
     }
     function refreshCounts(unread) {
         if (!list) { return; }
+        // Pastille « Non lus (n) » : conversations non lues, hors conversation ouverte.
+        var pill = root.querySelector('.kb-chat-filters a[href$="f=unread"]');
+        if (pill) {
+            var total = Object.keys(unread).filter(function (id) { return id !== String(cid) && unread[id] > 0; }).length;
+            var n = pill.querySelector('.kb-tab-n');
+            if (total > 0) {
+                if (!n) { n = document.createElement('span'); n.className = 'kb-tab-n'; pill.appendChild(n); }
+                n.textContent = '(' + total + ')';
+            } else if (n) { n.remove(); }
+        }
         list.querySelectorAll('[data-conversation-id]').forEach(function (item) {
             var id = item.getAttribute('data-conversation-id'), n = id === String(cid) ? 0 : (unread[id] || 0);
             var side = item.querySelector('.kb-chat-item-side'), count = item.querySelector('.kb-chat-count');

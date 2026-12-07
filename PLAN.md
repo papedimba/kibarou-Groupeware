@@ -212,5 +212,8 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
   « en ligne » (activité < 5 min), ✓ envoyé et ✓✓ bleu lu en privé, mes bulles en vert, fiche contact (e-mail, téléphone, service) et bouton
   Appeler (lien tel:). Mes tâches de l'accueil : pastille d'état colorée.
 - Hors lot (choix 4) : appels vidéo intégrés, messages vocaux, avancement en %.
+- Revue indépendante : aucun problème de sécurité ; 1 point important corrigé (contour de focus blanc invisible dans le menu du profil sur
+  téléphone) ; mineurs traités (coches masquées sur un message supprimé, filtre conservé par l'étoile et le retour, liste et pastille
+  « Non lus » tenues à jour en direct, cibles de 44 px, `aria-haspopup` sur « Plus », point « en ligne » réservé à qui voit l'annuaire).
 - Tests : 337 PHPUnit (dont `MobileChatTest`) ; Playwright `pages.js` (ajout messagerie et feuille « Plus »), `smoke.js`, `home.js`,
   `chat-regressions.js`, `announcements.js`, `offline.js`.

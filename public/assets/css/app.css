@@ -1127,7 +1127,7 @@ summary.card-header, .card-header.d-flex { padding: .75rem 1rem; }
 .kb-more .offcanvas-body { padding-bottom: calc(1rem + env(safe-area-inset-bottom)); }
 .kb-more .kb-tile[aria-current="page"] { border-color: var(--kb-blue); background: var(--kb-blue-soft); }
 .kb-chat-filters { margin: 0; padding: .5rem .75rem; border-bottom: 1px solid var(--kb-gray-200); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.kb-chat-filters a { min-height: 40px; padding: 0 .85rem; }
+.kb-chat-filters a { padding: 0 .85rem; }
 .kb-chat-new-short { display: none; }
 .kb-chat-fav { width: .85rem; height: .85rem; color: #b45309; fill: #f59e0b; vertical-align: -1px; }
 .kb-chat-head-text { flex: 1; }
@@ -1135,12 +1135,12 @@ summary.card-header, .card-header.d-flex { padding: .75rem 1rem; }
 .kb-chat-icon-btn svg { width: 1.1rem; height: 1.1rem; }
 .kb-chat-icon-btn.is-on svg { color: #b45309; fill: #f59e0b; }
 .kb-chat-notify + .kb-chat-notify, .kb-chat-icon-btn + .kb-chat-notify { margin-left: 0; }
-.kb-chat-info-btn { background: none; border: 0; padding: .2rem 0; text-align: left; color: var(--kb-blue); min-height: 32px; }
+.kb-chat-info-btn { background: none; border: 0; padding: 0; text-align: left; color: var(--kb-blue); min-height: 44px; margin: -6px 0; }
 .kb-chat-head .kb-online-dot { width: 11px; height: 11px; }
 /* Coches de lecture en conversation privée : ✓ envoyé, ✓✓ bleu lu (jusqu'au message marqué « Vu »). */
-.kb-chat-conversation[data-type="direct"] .kb-msg.is-mine:not(.is-pending):not(.is-failed) .kb-msg-time::after { content: " ✓" / ""; color: var(--kb-gray-500); }
-.kb-chat-conversation[data-type="direct"] .kb-msg.is-mine:not(.is-pending):not(.is-failed):has([data-seen]) .kb-msg-time::after,
-.kb-chat-conversation[data-type="direct"] .kb-msg.is-mine:not(.is-pending):not(.is-failed):has(~ .kb-msg [data-seen]) .kb-msg-time::after { content: " ✓✓" / ""; color: var(--kb-blue); font-weight: 700; }
+.kb-chat-conversation[data-type="direct"] .kb-msg.is-mine:not(.is-pending):not(.is-failed):not([data-deleted="1"]) .kb-msg-time::after { content: " ✓" / ""; color: var(--kb-gray-500); }
+.kb-chat-conversation[data-type="direct"] .kb-msg.is-mine:not(.is-pending):not(.is-failed):not([data-deleted="1"]):has([data-seen]) .kb-msg-time::after,
+.kb-chat-conversation[data-type="direct"] .kb-msg.is-mine:not(.is-pending):not(.is-failed):not([data-deleted="1"]):has(~ .kb-msg [data-seen]) .kb-msg-time::after { content: " ✓✓" / ""; color: var(--kb-blue); font-weight: 700; }
 .kb-contact-who { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .kb-contact-who .kb-avatar { width: 64px; height: 64px; font-size: 1.25rem; }
 .kb-contact-who .kb-online-dot { width: 14px; height: 14px; }
@@ -1161,6 +1161,7 @@ summary.card-header, .card-header.d-flex { padding: .75rem 1rem; }
     .kb-header .btn-light, .kb-header .dropdown > .btn { background: transparent; border-color: transparent; color: #fff !important; }
     .kb-header .btn-light:hover, .kb-header .btn-light:active, .kb-header .dropdown > .btn:hover { background: rgba(255, 255, 255, .12); color: #fff; }
     .kb-header :focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: none; }
+    .kb-header .dropdown-menu :focus-visible { outline-color: var(--kb-blue); }
     .kb-bell-badge { box-shadow: 0 0 0 2px var(--kb-night); }
     .kb-hero-avatar { width: 48px; height: 48px; }
     .kb-hero-search { display: block; position: relative; margin: 0 0 1rem; }
