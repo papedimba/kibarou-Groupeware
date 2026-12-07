@@ -49,6 +49,7 @@ return static function (Router $r): void {
         $r->post('/logout', [AuthController::class, 'logout']);
         $r->get('/', [DashboardController::class, 'index']);
         $r->get('/search', [\App\Modules\Search\SearchController::class, 'index']);
+        $r->get('/webmail', [\App\Modules\Webmail\WebmailController::class, 'open']);
 
         $r->get('/notifications', [NotificationsController::class, 'index']);
         $r->get('/api/notifications', [NotificationsController::class, 'poll']);

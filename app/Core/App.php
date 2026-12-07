@@ -252,6 +252,12 @@ final class App
         }
     }
 
+    public function webmail(): \App\Modules\Webmail\WebmailService
+    {
+        return $this->service(\App\Modules\Webmail\WebmailService::class, fn () => new \App\Modules\Webmail\WebmailService(
+            $this->config['webmail'], $this->audit(), $this->logger()));
+    }
+
     public function presence(): PresenceService
     {
         return $this->service(PresenceService::class, fn () => new PresenceService(

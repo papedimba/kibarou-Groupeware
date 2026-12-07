@@ -8,10 +8,10 @@ use App\Core\Migrator;
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 /** Application de test : base dédiée, recréée à chaque lancement de la suite. */
-/** @param array<string,mixed> $app surcharges de la section app (ex. base_path) */
-function test_app(array $app = []): App
+/** @param array<string,mixed> $app @param array<string,array<string,mixed>> $more autres sections surchargées */
+function test_app(array $app = [], array $more = []): App
 {
-    return App::boot(dirname(__DIR__), [
+    return App::boot(dirname(__DIR__), $more + [
         'app' => ['env' => 'testing', 'debug' => false, 'url' => 'https://gw.test', 'install_token' => str_repeat('a', 40), 'base_path' => '', ...$app],
         'db' => [
             'host' => getenv('TEST_DB_HOST') ?: '127.0.0.1',
@@ -21,6 +21,7 @@ function test_app(array $app = []): App
             'pass' => getenv('TEST_DB_PASSWORD') ?: 'kibarou',
         ],
         'session' => ['secure' => true],
+        'webmail' => ['url' => 'https://webmail.kibarou.test', 'domain' => 'kibarou.test', 'cpanel_url' => '', 'cpanel_user' => '', 'cpanel_token' => ''],
         'paths' => ['storage' => sys_get_temp_dir() . '/kibarou-test-storage'],
     ]);
 }

@@ -47,6 +47,14 @@ return [
         'max_attempts' => 5,
     ],
     // Messagerie : rythme d'interrogation (ms), réglable selon les limites de l'hébergement.
+    // Lot 14 : webmail de cPanel. Jeton d'API cPanel (CPANEL_TOKEN) seulement dans .env ; sans lui, simple lien.
+    'webmail' => [
+        'url' => (string) Env::get('WEBMAIL_URL', ''),
+        'domain' => (string) Env::get('WEBMAIL_DOMAIN', ''),
+        'cpanel_url' => (string) Env::get('CPANEL_URL', ''),
+        'cpanel_user' => (string) Env::get('CPANEL_USER', ''),
+        'cpanel_token' => (string) Env::get('CPANEL_TOKEN', ''),
+    ],
     'chat' => [
         'poll' => [
             'active_ms' => (int) Env::get('CHAT_POLL_ACTIVE_MS', 3000),

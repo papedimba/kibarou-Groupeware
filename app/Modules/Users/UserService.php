@@ -24,6 +24,7 @@ final class UserService
 {
     private const RULES = [
         'email' => 'required|email|max:190',
+        'mailbox' => 'email|max:190',
         'first_name' => 'required|max:100',
         'last_name' => 'required|max:100',
         'phone' => 'phone|max:30',
@@ -33,7 +34,7 @@ final class UserService
         'manager_id' => 'int',
     ];
     private const LABELS = [
-        'email' => 'Email', 'first_name' => 'Prénom', 'last_name' => 'Nom', 'phone' => 'Téléphone professionnel', 'phone_personal' => 'Téléphone personnel',
+        'email' => 'Email', 'mailbox' => 'Boîte mail du webmail', 'first_name' => 'Prénom', 'last_name' => 'Nom', 'phone' => 'Téléphone professionnel', 'phone_personal' => 'Téléphone personnel',
         'department_id' => 'Service', 'position_id' => 'Fonction', 'manager_id' => 'Responsable',
     ];
 
@@ -215,7 +216,12 @@ final class UserService
     {
         $data = Validator::validate($input, self::RULES, self::LABELS);
         $data['email'] = mb_strtolower((string) $data['email']);
+        $data['mailbox'] = ($data['mailbox'] ?? null) !== null && $data['mailbox'] !== '' ? mb_strtolower((string) $data['mailbox']) : null;
         $errors = [];
+        $domain = \App\Core\App::instance()->webmail()->domain();
+        if ($data['mailbox'] !== null && ($domain === '' || !str_ends_with($data['mailbox'], '@' . $domain))) {
+            $errors['mailbox'] = $domain === '' ? 'Le webmail n\'est pas configuré.' : 'La boîte doit être une adresse @' . $domain . '.';
+        }
         if ($this->users->emailTaken($data['email'], $id)) {
             $errors['email'] = 'Cette adresse email est déjà utilisée.';
         }

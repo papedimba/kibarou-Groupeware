@@ -57,6 +57,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 11. Nouvel accueil | Bandeau « Bonjour », 4 compteurs, accès rapides, agenda du jour, annonces en carrousel, tâches, activité, collègues du service ; recherche globale ; barre d'onglets sur téléphone | ✅ |
 | 12. Design commun des pages | Bandeau bleu nuit et compteurs qui filtrent sur les listes, icône colorée du module partout, onglets en pastilles ; logo Kibarou Construction (connexion, menu, icônes) | ✅ |
 | 13. Téléphone et messagerie (maquette) | En-tête bleu nuit, « Bonjour » avec photo et recherche, barre du bas avec « Plus » ; messagerie : filtres et favoris, en ligne, coches de lecture, bulles vertes, fiche contact avec appel | ✅ |
+| 14. Webmail | Tuile « Webmail » (accueil, menu, « Plus ») qui ouvre le webmail cPanel connecté directement (API cPanel), sinon lien simple ; boîte réglable par l'administrateur | ✅ |
 
 Ordre justifié : l'annuaire et les notifications sont des dépendances de la messagerie, des tâches et des workflows.
 
@@ -217,3 +218,15 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
   « Non lus » tenues à jour en direct, cibles de 44 px, `aria-haspopup` sur « Plus », point « en ligne » réservé à qui voit l'annuaire).
 - Tests : 337 PHPUnit (dont `MobileChatTest`) ; Playwright `pages.js` (ajout messagerie et feuille « Plus »), `smoke.js`, `home.js`,
   `chat-regressions.js`, `announcements.js`, `offline.js`.
+
+### Lot 14 — Webmail — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-webmail-14-design.md` (4 choix approuvés ; domaine `kibarouconstruction.com`, webmail
+  `https://webmail.kibarouconstruction.com`). Migration `0020_webmail.sql` (`users.mailbox`, boîte facultative).
+- Livré : `/webmail` ouvre la boîte de la personne connectée (jamais une autre) ; avec `CPANEL_URL`, `CPANEL_USER`, `CPANEL_TOKEN` dans `.env`,
+  l'intranet demande une session à cPanel (`Session::create_webmail_session_for_mail_user`) et envoie le navigateur sur
+  `WEBMAIL_URL/cpsess…/login/` ; sans jeton ou en cas d'erreur cPanel : simple lien (erreur écrite dans le journal). Audit `webmail.opened`.
+  Tuile seulement pour les boîtes du domaine ; l'administrateur peut indiquer une autre boîte @domaine dans la fiche utilisateur.
+- Non vérifié : la fonction d'API sur le cPanel de Likuid (documentation cPanel inaccessible depuis l'environnement de développement) ;
+  parcours testé de bout en bout contre un faux cPanel local. À l'essai en production : si le lien arrive sur l'écran de connexion
+  du webmail, le jeton ou la fonction d'API ne sont pas acceptés (voir le journal de l'application).
+- Tests : 341 PHPUnit (dont `WebmailTest`) ; Playwright `pages.js`, `smoke.js`, `home.js`, `chat-regressions.js`.

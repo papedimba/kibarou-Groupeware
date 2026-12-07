@@ -70,6 +70,7 @@ final class AuditLabels
         'user.2fa_reset' => 'Double authentification réinitialisée par un administrateur',
         'document.purged' => 'Document supprimé définitivement',
         'calendar.feed_generated' => 'Lien d\'abonnement au calendrier créé',
+        'webmail.opened' => 'Webmail ouvert',
         'profile.photo_updated' => 'Photo modifiée',
         'user.photo_removed' => 'Photo retirée',
     ];

@@ -1,6 +1,6 @@
 # Lot 14 — Webmail dans l'intranet : conception
 
-Statut : 4 choix à valider.
+Statut : 4 choix approuvés le 07/12/2026 (domaine kibarouconstruction.com, webmail https://webmail.kibarouconstruction.com) ; livré.
 Demande : « Possible d'inclure la messagerie webmail ? » (07/12/2026).
 
 ## 1. Constat
