@@ -204,7 +204,7 @@ final class UsersController extends Controller
         } catch (\RuntimeException $e) {
             $error = $e->getMessage();
         }
-        $roles = (new RoleService($this->app->db(), $this->app->audit()))->all();
+        $roles = $this->importRoles();
         return $this->view('admin/users/import', [
             'currentPath' => '/admin/users',
             'candidates' => $candidates,
@@ -224,9 +224,17 @@ final class UsersController extends Controller
         } catch (\RuntimeException $e) {
             return $this->redirect('/admin/users/import', 'Liste des boîtes indisponible : ' . $e->getMessage(), 'danger');
         }
+        // Rôle et service vérifiés une fois : jamais super administrateur par import (un clic de travers sur des dizaines de boîtes).
+        $roleId = $request->int('role_id');
+        $departmentId = $request->int('department_id');
+        if (!in_array($roleId, array_map(static fn ($r) => (int) $r['id'], $this->importRoles()), true)
+            || ($departmentId !== 0 && !in_array($departmentId, array_map(static fn ($d) => (int) $d['id'], $this->org()->departmentOptions()), true))) {
+            return $this->redirect('/admin/users/import', 'Rôle ou service invalide : aucun compte créé.', 'danger');
+        }
         $rows = is_array($request->post['rows'] ?? null) ? $request->post['rows'] : [];
         $created = 0;
         $failed = [];
+        $done = [];
         foreach ($rows as $row) {
             $box = is_array($row) ? mb_strtolower(trim((string) ($row['email'] ?? ''))) : '';
             if (!is_array($row) || empty($row['pick']) || $box === '') {
@@ -234,15 +242,24 @@ final class UsersController extends Controller
             }
             // Seules les boîtes encore libres listées par cPanel : pas d'adresse ajoutée à la main dans le formulaire.
             if (!isset($free[$box])) {
+                if (in_array($box, $done, true)) {
+                    continue;
+                }
                 $failed[] = $box . ' (boîte inconnue ou déjà rattachée à un compte)';
                 continue;
             }
             try {
                 $this->service()->create(['email' => $box, 'first_name' => (string) ($row['first_name'] ?? ''), 'last_name' => (string) ($row['last_name'] ?? ''),
-                    'department_id' => $request->int('department_id') ?: ''], [$request->int('role_id')], null, $this->user());
+                    'department_id' => $departmentId ?: ''], [$roleId], null, $this->user());
                 $created++;
+                $done[] = $box;
+                unset($free[$box]); // même boîte envoyée deux fois : ignorée la seconde fois
             } catch (ValidationException $e) {
                 $failed[] = $box . ' (' . implode(' ', array_map('strval', array_values($e->errors))) . ')';
+            } catch (\Throwable $e) {
+                // Une erreur technique n'arrête pas les autres boîtes : les comptes déjà créés restent annoncés.
+                $this->app->logger()->error('Import des boîtes : ' . $box . ' : ' . $e->getMessage());
+                $failed[] = $box . ' (erreur technique, voir le journal)';
             }
         }
         $message = $created . ' compte' . ($created > 1 ? 's' : '') . ' créé' . ($created > 1 ? 's' : '') . ', invitation' . ($created > 1 ? 's' : '') . ' en file d\'envoi.';
@@ -270,6 +287,12 @@ final class UsersController extends Controller
     {
         $parts = array_map(static fn ($p) => mb_convert_case($p, MB_CASE_TITLE), preg_split('/[._]+/', strstr($box, '@', true) ?: '', -1, PREG_SPLIT_NO_EMPTY) ?: ['']);
         return ['first_name' => $parts[0], 'last_name' => implode(' ', array_slice($parts, 1))];
+    }
+
+    /** @return list<array<string,mixed>> rôles proposés à l'import : tous sauf super administrateur */
+    private function importRoles(): array
+    {
+        return array_values(array_filter((new RoleService($this->app->db(), $this->app->audit()))->all(), static fn ($r) => $r['slug'] !== 'super_admin'));
     }
 
     private function requireSuper(): void

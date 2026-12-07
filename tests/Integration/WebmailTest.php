@@ -161,6 +161,7 @@ final class WebmailTest extends IntegrationTestCase
             ['email' => 'moussa.traore@kibarou.test', 'pick' => '1', 'first_name' => 'Moussa', 'last_name' => 'Traoré'],
             ['email' => 'contact@kibarou.test', 'first_name' => 'Contact', 'last_name' => ''],
             ['email' => 'pirate@ailleurs.test', 'pick' => '1', 'first_name' => 'P', 'last_name' => 'P'],
+            ['email' => 'moussa.traore@kibarou.test', 'pick' => '1', 'first_name' => 'Moussa', 'last_name' => 'Doublon'],
         ]]);
         $this->assertSame(302, $r->status);
         $this->assertSame('Traoré', $db->value("SELECT last_name FROM users WHERE email = 'moussa.traore@kibarou.test'"));
@@ -168,6 +169,15 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertSame(1, (int) $db->value("SELECT COUNT(*) FROM password_resets pr JOIN users u ON u.id = pr.user_id WHERE u.email = 'moussa.traore@kibarou.test'"), 'invitation envoyée');
         $this->assertSame(1, (int) $db->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'user.created'"));
         $this->assertStringEndsWith('/list_pops', $this->calls[0][0]);
+        $flash = $this->get('/admin/users/import')->body;
+        $this->assertStringContainsString('1 compte créé', $flash);
+        $this->assertStringContainsString('pirate@ailleurs.test (boîte inconnue', $flash);
+        $this->assertStringNotContainsString('moussa.traore@kibarou.test (', $flash, 'doublon ignoré sans erreur');
+
+        $super = (int) $db->value("SELECT id FROM roles WHERE slug = 'super_admin'");
+        $this->assertStringNotContainsString('<option value="' . $super . '"', $this->get('/admin/users/import')->body, 'super administrateur jamais proposé');
+        $this->post('/admin/users/import', ['role_id' => $super, 'rows' => [['email' => 'contact@kibarou.test', 'pick' => '1', 'first_name' => 'C', 'last_name' => 'C']]]);
+        $this->assertSame(0, (int) $db->value("SELECT COUNT(*) FROM users WHERE email = 'contact@kibarou.test'"));
     }
 
     public function testImportShowsCpanelRefusal(): void
@@ -178,7 +188,7 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertStringContainsString('cPanel refuse la liste des boîtes : Permission denied', $this->get('/admin/users/import')->body);
     }
 
-        public function testConfigToleratesAtSignAndMissingScheme(): void
+    public function testConfigToleratesAtSignAndMissingScheme(): void
     {
         $w = new \App\Modules\Webmail\WebmailService(['url' => 'webmail.kibarou.test', 'domain' => ' @Kibarou.test', 'cpanel_url' => '', 'cpanel_user' => '', 'cpanel_token' => ''],
             $this->app->audit(), $this->app->logger());

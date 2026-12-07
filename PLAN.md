@@ -59,6 +59,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 13. Téléphone et messagerie (maquette) | En-tête bleu nuit, « Bonjour » avec photo et recherche, barre du bas avec « Plus » ; messagerie : filtres et favoris, en ligne, coches de lecture, bulles vertes, fiche contact avec appel | ✅ |
 | 14. Webmail | Tuile « Webmail » (accueil, menu, « Plus ») qui ouvre le webmail cPanel connecté directement (API cPanel), sinon lien simple ; boîte réglable par l'administrateur | ✅ |
 | 15. Mails non lus | Pastille du nombre de mails non lus sur la tuile Webmail (comptage du Maildir, sans mot de passe ni lecture des mails) | ✅ |
+| 16. Comptes depuis les boîtes mail | Page d'import (super administrateur) : boîtes cPanel du domaine sans compte, noms déduits, rôle et service communs, invitations | ✅ |
 
 Ordre justifié : l'annuaire et les notifications sont des dépendances de la messagerie, des tâches et des workflows.
 
@@ -248,3 +249,12 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Revue indépendante : rien de bloquant ; corrigé : nombre masqué aux lecteurs d'écran (le libellé caché suffit), commentaire de `module_meta`.
 - Limite : le compte principal cPanel (boîte rangée à la racine de `mail/`) n'a pas de pastille.
 - Tests : 345 PHPUnit ; vérifié en production par l'utilisateur.
+
+### Lot 16 — Comptes créés à partir des boîtes mail — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-import-boites-16-design.md` (4 choix approuvés). Pas de migration.
+- Livré : *Administration › Utilisateurs › Importer depuis les boîtes mail* (super administrateur, jeton cPanel requis) ; UAPI `Email::list_pops` ;
+  boîtes déjà prises (email ou boîte webmail d'un compte) exclues ; boîtes d'un seul mot décochées ; invitation par email, audit `user.created`.
+- Revue indépendante : corrigé : rôle super administrateur exclu de l'import, rôle et service vérifiés une fois, erreur technique d'une boîte
+  sans arrêter les autres, même boîte envoyée deux fois ignorée. Accepté : synchronisation des salons de service à chaque compte créé.
+- Non vérifié : droit du jeton cPanel de Likuid à lister les boîtes (la page affiche le refus de cPanel s'il y a lieu).
+- Tests : 347 PHPUnit ; page vérifiée sur téléphone et ordinateur contre un faux cPanel local.
