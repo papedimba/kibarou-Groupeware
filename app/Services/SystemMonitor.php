@@ -54,6 +54,18 @@ final class SystemMonitor
         $out[] = ['label' => 'Base de données', 'status' => $missing === [] ? 'ok' : 'danger',
             'detail' => $missing === [] ? 'À jour (' . end($done) . ').' : 'Mise à jour SQL manquante : ' . implode(', ', $missing) . '.'];
 
+        // Webmail (lot 14) : noms des variables manquantes seulement, jamais leurs valeurs.
+        $w = (array) $this->app->config('webmail');
+        $missing = array_keys(array_filter(['WEBMAIL_URL' => 'url', 'WEBMAIL_DOMAIN' => 'domain', 'CPANEL_URL' => 'cpanel_url', 'CPANEL_USER' => 'cpanel_user', 'CPANEL_TOKEN' => 'cpanel_token'],
+            static fn ($k) => trim((string) ($w[$k] ?? '')) === ''));
+        $base = array_intersect($missing, ['WEBMAIL_URL', 'WEBMAIL_DOMAIN']);
+        $out[] = ['label' => 'Webmail', 'status' => $missing === [] ? 'ok' : ($base === [] ? 'warn' : 'info'),
+            'detail' => match (true) {
+                $missing === [] => 'Connexion directe configurée (' . $this->app->webmail()->url() . ', boîtes @' . $this->app->webmail()->domain() . ').',
+                $base !== [] => 'Tuile masquée : ' . implode(', ', $base) . ' absent(s) du fichier .env.',
+                default => 'Lien simple (mot de passe demandé) : ' . implode(', ', $missing) . ' absent(s) ou vide(s) dans le fichier .env.',
+            }];
+
         $https = str_starts_with((string) $this->app->config('app.url'), 'https://');
         $debug = (bool) $this->app->config('app.debug');
         $out[] = ['label' => 'Réglages de sécurité', 'status' => $https && !$debug ? 'ok' : 'danger',

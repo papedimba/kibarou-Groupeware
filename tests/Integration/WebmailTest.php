@@ -116,4 +116,14 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertSame('https://webmail.kibarou.test', $w->url());
         $this->assertSame('a@kibarou.test', $w->mailboxFor(['email' => 'A@kibarou.test']));
     }
+
+    public function testAdminStatusNamesMissingVariablesWithoutValues(): void
+    {
+        $checks = array_column((new \App\Services\SystemMonitor($this->app))->checks(), null, 'label');
+        $this->assertStringContainsString('CPANEL_URL, CPANEL_USER, CPANEL_TOKEN absent(s)', $checks['Webmail']['detail']);
+        $this->withCpanel('{}');
+        $checks = array_column((new \App\Services\SystemMonitor($this->app))->checks(), null, 'label');
+        $this->assertSame('ok', $checks['Webmail']['status']);
+        $this->assertStringNotContainsString('JETON-SECRET-123', $checks['Webmail']['detail']);
+    }
 }
