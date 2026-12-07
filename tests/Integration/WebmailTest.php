@@ -29,8 +29,8 @@ final class WebmailTest extends IntegrationTestCase
         $this->login('awa.diarra@kibarou.test', 'Motdepasse123');
 
         $home = $this->get('/')->body;
-        $this->assertStringContainsString('href="/webmail" target="_blank" rel="noopener"', $home, 'tuile et menu Webmail');
-        $r = $this->get('/webmail', [], '10.1.2.3');
+        $this->assertStringContainsString('href="/courriel" target="_blank" rel="noopener"', $home, 'tuile et menu Webmail');
+        $r = $this->get('/courriel', [], '10.1.2.3');
         $this->assertSame(200, $r->status);
         $this->assertStringContainsString('action="https://webmail.kibarou.test/cpsess0123456789/login/"', $r->body);
         $this->assertStringContainsString('name="session" value="abc:SESSION"', $r->body);
@@ -49,7 +49,7 @@ final class WebmailTest extends IntegrationTestCase
         $this->withCpanel('{"status":0,"errors":["Access denied"],"data":null}');
         $this->createUser('a@kibarou.test');
         $this->login('a@kibarou.test', 'Motdepasse123');
-        $this->assertRedirect($this->get('/webmail'), 'https://webmail.kibarou.test');
+        $this->assertRedirect($this->get('/courriel'), 'https://webmail.kibarou.test');
     }
 
     public function testWithoutTokenPlainLinkAndNoMailboxNoTile(): void
@@ -57,12 +57,12 @@ final class WebmailTest extends IntegrationTestCase
         $this->createUser('a@kibarou.test');
         $this->createUser('ext@gmail.com');
         $this->login('a@kibarou.test', 'Motdepasse123');
-        $this->assertRedirect($this->get('/webmail'), 'https://webmail.kibarou.test');
+        $this->assertRedirect($this->get('/courriel'), 'https://webmail.kibarou.test');
 
         $this->cookies = [];
         $this->login('ext@gmail.com', 'Motdepasse123');
-        $this->assertStringNotContainsString('href="/webmail"', $this->get('/')->body, 'pas de boîte sur le domaine : pas de tuile');
-        $this->assertSame(404, $this->get('/webmail')->status);
+        $this->assertStringNotContainsString('href="/courriel"', $this->get('/')->body, 'pas de boîte sur le domaine : pas de tuile');
+        $this->assertSame(404, $this->get('/courriel')->status);
     }
 
     public function testOnlySuperAdminSetsAnotherMailboxOnTheDomain(): void
@@ -96,7 +96,7 @@ final class WebmailTest extends IntegrationTestCase
 
         $this->cookies = [];
         $this->login('ext@gmail.com', 'Motdepasse123');
-        $this->assertStringContainsString('href="/webmail"', $this->get('/')->body);
+        $this->assertStringContainsString('href="/courriel"', $this->get('/')->body);
     }
 
     public function testCrossSiteLinkCreatesNoSession(): void
@@ -104,9 +104,9 @@ final class WebmailTest extends IntegrationTestCase
         $this->withCpanel('{"status":1,"data":{"session":"s","token":"/cpsess1"}}');
         $this->createUser('a@kibarou.test');
         $this->login('a@kibarou.test', 'Motdepasse123');
-        $r = $this->send(new \App\Core\Request('GET', '/webmail', [], [], $this->cookies, [], ['HTTP_SEC_FETCH_SITE' => 'cross-site'] + $this->server('10.0.0.1')));
+        $r = $this->send(new \App\Core\Request('GET', '/courriel', [], [], $this->cookies, [], ['HTTP_SEC_FETCH_SITE' => 'cross-site'] + $this->server('10.0.0.1')));
         $this->assertSame(200, $r->status);
-        $this->assertStringContainsString('href="/webmail"', $r->body);
+        $this->assertStringContainsString('href="/courriel"', $r->body);
         $this->assertSame([], $this->calls);
     }
 

@@ -212,7 +212,7 @@ function module_meta(string $path): ?array
         '/chat' => ['message-square', 'blue'], '/calendar' => ['calendar-days', 'green'], '/meetings' => ['clipboard-list', 'sky'],
         '/tasks' => ['list-checks', 'red'], '/projects' => ['folder-kanban', 'teal'], '/announcements' => ['megaphone', 'orange'],
         '/workflows' => ['clipboard-check', 'violet'], '/documents' => ['folder-open', 'amber'], '/directory' => ['contact', 'slate'],
-        '/profile' => ['user', 'blue'], '/profile/notifications' => ['bell', 'blue'], '/notifications' => ['bell', 'blue'], '/search' => ['search', 'blue'], '/webmail' => ['mail', 'sky'],
+        '/profile' => ['user', 'blue'], '/profile/notifications' => ['bell', 'blue'], '/notifications' => ['bell', 'blue'], '/search' => ['search', 'blue'], '/courriel' => ['mail', 'sky'],
         '/admin' => ['shield', 'slate'], '/admin/users' => ['users', 'slate'], '/admin/departments' => ['building-2', 'slate'],
         '/admin/positions' => ['briefcase', 'slate'], '/admin/roles' => ['key-round', 'slate'], '/admin/workflow-types' => ['clipboard-check', 'violet'],
         '/admin/backups' => ['database-backup', 'slate'], '/admin/audit' => ['scroll-text', 'slate'],
