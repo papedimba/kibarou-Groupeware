@@ -28,6 +28,7 @@ final class UsersController extends Controller
             'users' => $this->repo()->paginate($filters, $request->int('page', 1)),
             'filters' => $filters,
             'departments' => $this->org()->departmentOptions(),
+            'canImport' => $this->app->rbac()->hasRole($this->user(), 'super_admin') && trim((string) $this->app->config('webmail.cpanel_token')) !== '',
         ]);
     }
 
@@ -188,6 +189,94 @@ final class UsersController extends Controller
         $this->app->notifier()->notify($id, 'security.2fa_changed', 'Double authentification réinitialisée', '/profile/security',
             'Un administrateur a retiré la double authentification de votre compte. Vous pouvez la réactiver dans Mon profil › Sécurité.');
         return $this->redirect("/admin/users/$id", 'Double authentification retirée pour ' . $target['first_name'] . ' ' . $target['last_name'] . '.');
+    }
+
+    /** Lot 16 : boîtes mail du domaine sans compte intranet, à cocher pour créer les comptes (super administrateur). */
+    public function import(Request $request): Response
+    {
+        $this->requireSuper();
+        $error = null;
+        $candidates = [];
+        try {
+            foreach ($this->freeMailboxes() as $box) {
+                $candidates[] = ['email' => $box] + self::guessName($box);
+            }
+        } catch (\RuntimeException $e) {
+            $error = $e->getMessage();
+        }
+        $roles = (new RoleService($this->app->db(), $this->app->audit()))->all();
+        return $this->view('admin/users/import', [
+            'currentPath' => '/admin/users',
+            'candidates' => $candidates,
+            'domain' => $this->app->webmail()->domain(),
+            'error' => $error,
+            'roles' => $roles,
+            'defaultRole' => (int) (array_values(array_filter($roles, static fn ($r) => $r['slug'] === 'collaborateur'))[0]['id'] ?? 0),
+            'departments' => $this->org()->departmentOptions(),
+        ]);
+    }
+
+    public function importStore(Request $request): Response
+    {
+        $this->requireSuper();
+        try {
+            $free = array_flip($this->freeMailboxes());
+        } catch (\RuntimeException $e) {
+            return $this->redirect('/admin/users/import', 'Liste des boîtes indisponible : ' . $e->getMessage(), 'danger');
+        }
+        $rows = is_array($request->post['rows'] ?? null) ? $request->post['rows'] : [];
+        $created = 0;
+        $failed = [];
+        foreach ($rows as $row) {
+            $box = is_array($row) ? mb_strtolower(trim((string) ($row['email'] ?? ''))) : '';
+            if (!is_array($row) || empty($row['pick']) || $box === '') {
+                continue;
+            }
+            // Seules les boîtes encore libres listées par cPanel : pas d'adresse ajoutée à la main dans le formulaire.
+            if (!isset($free[$box])) {
+                $failed[] = $box . ' (boîte inconnue ou déjà rattachée à un compte)';
+                continue;
+            }
+            try {
+                $this->service()->create(['email' => $box, 'first_name' => (string) ($row['first_name'] ?? ''), 'last_name' => (string) ($row['last_name'] ?? ''),
+                    'department_id' => $request->int('department_id') ?: ''], [$request->int('role_id')], null, $this->user());
+                $created++;
+            } catch (ValidationException $e) {
+                $failed[] = $box . ' (' . implode(' ', array_map('strval', array_values($e->errors))) . ')';
+            }
+        }
+        $message = $created . ' compte' . ($created > 1 ? 's' : '') . ' créé' . ($created > 1 ? 's' : '') . ', invitation' . ($created > 1 ? 's' : '') . ' en file d\'envoi.';
+        if ($failed !== []) {
+            return $this->redirect('/admin/users/import', $message . ' Non créés : ' . implode(' ; ', $failed) . '.', 'danger');
+        }
+        return $this->redirect('/admin/users', $message);
+    }
+
+    /** @return list<string> boîtes cPanel qui ne sont ni l'email ni la boîte webmail d'un compte */
+    private function freeMailboxes(): array
+    {
+        $taken = [];
+        foreach ($this->app->db()->fetchAll('SELECT email, mailbox FROM users') as $u) {
+            $taken[mb_strtolower((string) $u['email'])] = true;
+            if ($u['mailbox'] !== null) {
+                $taken[mb_strtolower((string) $u['mailbox'])] = true;
+            }
+        }
+        return array_values(array_filter($this->app->webmail()->mailboxes(), static fn ($b) => !isset($taken[$b])));
+    }
+
+    /** « moussa.traore@… » → Moussa / Traore, « jean-marc.kouame » → Jean-Marc / Kouame ; un seul mot : prénom seul, nom à compléter. @return array{first_name:string,last_name:string} */
+    private static function guessName(string $box): array
+    {
+        $parts = array_map(static fn ($p) => mb_convert_case($p, MB_CASE_TITLE), preg_split('/[._]+/', strstr($box, '@', true) ?: '', -1, PREG_SPLIT_NO_EMPTY) ?: ['']);
+        return ['first_name' => $parts[0], 'last_name' => implode(' ', array_slice($parts, 1))];
+    }
+
+    private function requireSuper(): void
+    {
+        if (!$this->app->rbac()->hasRole($this->user(), 'super_admin')) {
+            throw new HttpException(403);
+        }
     }
 
     /** @param array<string,mixed>|null $target */

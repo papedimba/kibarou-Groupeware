@@ -262,6 +262,8 @@ return static function (Router $r): void {
             $r->get('/admin/users/{id}', [UsersController::class, 'show'], ['perm:users.view']);
             $r->group(['perm:users.manage'], static function (Router $r) {
                 $r->get('/admin/users/create', [UsersController::class, 'create']);
+                $r->get('/admin/users/import', [UsersController::class, 'import']);
+                $r->post('/admin/users/import', [UsersController::class, 'importStore']);
                 $r->post('/admin/users', [UsersController::class, 'store']);
                 $r->get('/admin/users/{id}/edit', [UsersController::class, 'edit']);
                 $r->post('/admin/users/{id}', [UsersController::class, 'update']);

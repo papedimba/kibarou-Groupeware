@@ -133,7 +133,52 @@ final class WebmailTest extends IntegrationTestCase
         $this->assertTrue($w->counterReady());
     }
 
-    public function testConfigToleratesAtSignAndMissingScheme(): void
+    public function testSuperAdminImportsFreeMailboxesWithInvitations(): void
+    {
+        $this->withCpanel('{"status":1,"data":[{"email":"moussa.traore@kibarou.test"},{"email":"contact@kibarou.test"},{"email":"a@kibarou.test"},'
+            . '{"email":"boite@kibarou.test"},{"email":"x@autre.test"},{"email":"kibarouc"},{"email":"jean-marc.kouame@kibarou.test"}]}');
+        $db = $this->app->db();
+        $this->createUser('super@kibarou.test', ['super_admin']);
+        $this->createUser('a@kibarou.test', ['administrateur']);
+        $db->update('users', ['mailbox' => 'boite@kibarou.test'], ['email' => 'a@kibarou.test']);
+
+        $this->login('a@kibarou.test', 'Motdepasse123');
+        $this->assertSame(403, $this->get('/admin/users/import')->status, 'réservé au super administrateur');
+
+        $this->cookies = [];
+        $this->login('super@kibarou.test', 'Motdepasse123');
+        $page = $this->get('/admin/users/import')->body;
+        $this->assertStringContainsString('value="moussa.traore@kibarou.test"', $page);
+        $this->assertStringContainsString('value="Traore"', $page, 'nom deviné');
+        $this->assertStringContainsString('value="Jean-Marc"', $page, 'prénom composé gardé');
+        $this->assertStringContainsString('value="contact@kibarou.test"', $page);
+        $this->assertMatchesRegularExpression('#name="rows\[\d\]\[pick\]" value="1" id="pick\d">#', $page, 'boîte générique décochée');
+        foreach (['a@kibarou.test', 'boite@kibarou.test', 'x@autre.test', '>kibarouc'] as $taken) {
+            $this->assertStringNotContainsString('value="' . ltrim($taken, '>') . '"', $page, "$taken : déjà pris ou hors domaine");
+        }
+        $role = (int) $db->value("SELECT id FROM roles WHERE slug = 'collaborateur'");
+        $r = $this->post('/admin/users/import', ['role_id' => $role, 'rows' => [
+            ['email' => 'moussa.traore@kibarou.test', 'pick' => '1', 'first_name' => 'Moussa', 'last_name' => 'Traoré'],
+            ['email' => 'contact@kibarou.test', 'first_name' => 'Contact', 'last_name' => ''],
+            ['email' => 'pirate@ailleurs.test', 'pick' => '1', 'first_name' => 'P', 'last_name' => 'P'],
+        ]]);
+        $this->assertSame(302, $r->status);
+        $this->assertSame('Traoré', $db->value("SELECT last_name FROM users WHERE email = 'moussa.traore@kibarou.test'"));
+        $this->assertSame(0, (int) $db->value("SELECT COUNT(*) FROM users WHERE email IN ('contact@kibarou.test', 'pirate@ailleurs.test')"), 'décochée / non listée');
+        $this->assertSame(1, (int) $db->value("SELECT COUNT(*) FROM password_resets pr JOIN users u ON u.id = pr.user_id WHERE u.email = 'moussa.traore@kibarou.test'"), 'invitation envoyée');
+        $this->assertSame(1, (int) $db->value("SELECT COUNT(*) FROM audit_logs WHERE action = 'user.created'"));
+        $this->assertStringEndsWith('/list_pops', $this->calls[0][0]);
+    }
+
+    public function testImportShowsCpanelRefusal(): void
+    {
+        $this->withCpanel('{"status":0,"errors":["Permission denied"],"data":null}');
+        $this->createUser('super@kibarou.test', ['super_admin']);
+        $this->login('super@kibarou.test', 'Motdepasse123');
+        $this->assertStringContainsString('cPanel refuse la liste des boîtes : Permission denied', $this->get('/admin/users/import')->body);
+    }
+
+        public function testConfigToleratesAtSignAndMissingScheme(): void
     {
         $w = new \App\Modules\Webmail\WebmailService(['url' => 'webmail.kibarou.test', 'domain' => ' @Kibarou.test', 'cpanel_url' => '', 'cpanel_user' => '', 'cpanel_token' => ''],
             $this->app->audit(), $this->app->logger());

@@ -5,7 +5,10 @@ $this->layout('layouts/app', ['title' => 'Utilisateurs', 'breadcrumbs' => [['Adm
 <div class="kb-page-title kb-band">
     <div><h1>Utilisateurs</h1><p class="kb-band-lead">Les comptes des collaborateurs : création, rôles, désactivation.</p></div>
     <?php if (can('users.manage')): ?>
-        <a class="btn btn-primary" href="<?= e(url('/admin/users/create')) ?>"><i data-lucide="user-plus" aria-hidden="true"></i> Nouvel utilisateur</a>
+        <div class="d-flex flex-wrap gap-2">
+            <?php if (!empty($canImport)): ?><a class="btn btn-outline-primary" href="<?= e(url('/admin/users/import')) ?>"><i data-lucide="mail-plus" aria-hidden="true"></i> Importer depuis les boîtes mail</a><?php endif; ?>
+            <a class="btn btn-primary" href="<?= e(url('/admin/users/create')) ?>"><i data-lucide="user-plus" aria-hidden="true"></i> Nouvel utilisateur</a>
+        </div>
     <?php endif; ?>
 </div>
 <form class="row g-2 mb-3" method="get">

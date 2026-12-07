@@ -110,6 +110,37 @@ final class WebmailService
         return $sso;
     }
 
+    /**
+     * Boîtes du domaine existant dans cPanel (lot 16 : création des comptes), via UAPI Email::list_pops.
+     * @return list<string> adresses en minuscules, triées
+     * @throws RuntimeException jeton absent ou refus de cPanel (message lisible pour l'administrateur)
+     */
+    public function mailboxes(): array
+    {
+        if ($this->config['cpanel_url'] === '' || $this->config['cpanel_user'] === '' || $this->config['cpanel_token'] === '' || $this->domain() === '') {
+            throw new RuntimeException('connexion à cPanel non configurée (CPANEL_URL, CPANEL_USER, CPANEL_TOKEN, WEBMAIL_DOMAIN dans .env)');
+        }
+        $raw = ($this->http ?? self::get(...))(
+            rtrim((string) $this->config['cpanel_url'], '/') . '/execute/Email/list_pops',
+            'cpanel ' . $this->config['cpanel_user'] . ':' . $this->config['cpanel_token'],
+        );
+        $json = json_decode($raw, true);
+        if (!is_array($json) || (int) ($json['status'] ?? 0) !== 1 || !is_array($json['data'] ?? null)) {
+            $errors = is_array($json) ? implode(' ', array_map('strval', (array) ($json['errors'] ?? []))) : 'réponse illisible';
+            throw new RuntimeException('cPanel refuse la liste des boîtes : ' . mb_substr($errors, 0, 200));
+        }
+        $boxes = [];
+        foreach ($json['data'] as $row) {
+            $box = mb_strtolower(trim((string) ($row['email'] ?? '')));
+            if (str_ends_with($box, '@' . $this->domain()) && filter_var($box, FILTER_VALIDATE_EMAIL)) {
+                $boxes[$box] = true;
+            }
+        }
+        $boxes = array_keys($boxes);
+        sort($boxes);
+        return $boxes;
+    }
+
     /** @return array{action:string,session:string} */
     private function session(string $box, string $ip): array
     {
