@@ -51,7 +51,7 @@ Légende : ✅ terminé et testé · 🔜 prochain · ⏳ planifié
 | 6b. Projets | Projets, membres, jalons, avancement ; tâches rattachées | ✅ |
 | 7. Documents | Dossiers, versions, permissions, corbeille, téléchargement sécurisé, recherche | ✅ |
 | 8. Annonces | Ciblage par service, publication différée, expiration, accusés de lecture | ✅ |
-| 9. Workflows | Définitions configurables (étapes, validateurs), demandes, historique ; modèles congé, matériel, véhicule, informatique | ⏳ |
+| 9. Workflows | Définitions configurables (étapes, validateurs), demandes, historique ; modèles congé, matériel, véhicule, informatique | ✅ |
 | 3b. Notifications push | Alertes téléphone verrouillé / navigateur fermé (Web Push), sans texte des messages ; installation sur l'écran d'accueil | ✅ |
 | 10. Durcissement + mise en production | Revue de sécurité, tests de charge du polling, sauvegardes automatisées, PWA hors ligne (cache) | ⏳ |
 
@@ -165,3 +165,8 @@ Ordre justifié : l'annuaire et les notifications sont des dépendances de la me
 - Livré (migration 0016) : annonces (brouillon, publication immédiate ou programmée, expiration, épinglage, pièces jointes contrôlées), public figé et nouveaux arrivants ajoutés par `cron:run`, bandeau et carte à l'accueil, pastille du menu, recherche, suivi et relance (une par 24 h), retrait (audit).
 - Tests : PHPUnit `AnnouncementServiceTest`, `AnnouncementPagesTest` ; parcours Playwright `tests/e2e/announcements.js` (ordinateur et téléphone).
 - Relecture indépendante, corrigé : un chef de service ne vise que les services qu'il dirige (à défaut le sien), sous-services compris ; publication sans public reprise par `cron:run`, nouveaux arrivants jamais notifiés en double ni l'auteur ; limite de 5 pièces jointes non contournable ; passage en « importante » sans notifier l'auteur ; relance unique même en double clic, comptes désactivés exclus du suivi et des relances ; retrait sûr face à une publication programmée simultanée ; dates impossibles refusées (`testReviewFixes`).
+
+### Lot 9 — Workflows (demandes) — 07/12/2026
+- Conception : `docs/superpowers/specs/2026-12-07-workflows-9-design.md` (approuvée avec les 4 choix proposés : validateur par étape relatif ou nommé ; étapes successives avec étape conditionnée à la durée ; formulaires configurables figés au dépôt ; alertes immédiates, relance après 2 jours ouvrés, réattribution par la direction).
+- Livré (migration 0017) : types de demande configurables (4 fournis), dépôt avec pièces jointes, circuit étape par étape (approuver, refuser, renvoyer pour complément, annuler, réattribuer), historique et frise des étapes, pastille du menu et carte d'accueil, relances par `cron:run`, statut « Congé » dans l'annuaire, journal d'audit.
+- Tests : PHPUnit `WorkflowServiceTest`, `WorkflowPagesTest` ; parcours Playwright `tests/e2e/workflows.js` (ordinateur et téléphone).

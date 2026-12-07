@@ -12,6 +12,7 @@ use App\Modules\Meetings\MeetingService;
 use App\Modules\Projects\ProjectService;
 use App\Modules\Documents\DocumentService;
 use App\Modules\Announcements\AnnouncementService;
+use App\Modules\Workflows\WorkflowService;
 use App\Modules\Tasks\TaskService;
 use App\Modules\Chat\ChannelService;
 use App\Modules\Chat\ChatAttachmentService;
@@ -175,6 +176,11 @@ final class App
     public function announcements(): AnnouncementService
     {
         return $this->service(AnnouncementService::class, fn () => new AnnouncementService($this->db(), $this->audit(), $this->notifier(), $this->chatAttachments(), $this->rbac(), (string) $this->config['app']['timezone']));
+    }
+
+    public function workflows(): WorkflowService
+    {
+        return $this->service(WorkflowService::class, fn () => new WorkflowService($this->db(), $this->audit(), $this->notifier(), $this->chatAttachments(), $this->rbac(), (string) $this->config['app']['timezone']));
     }
 
     public function channels(): ChannelService

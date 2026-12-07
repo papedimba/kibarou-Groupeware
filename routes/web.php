@@ -24,6 +24,7 @@ use App\Modules\Projects\ProjectController;
 use App\Modules\Tasks\TaskController;
 use App\Modules\Users\ProfileController;
 use App\Modules\Users\UsersController;
+use App\Modules\Workflows\WorkflowController;
 
 return static function (Router $r): void {
     // Installation initiale (FTP sans SSH) : 404 sans INSTALL_TOKEN valide ou si déjà installé.
@@ -145,6 +146,31 @@ return static function (Router $r): void {
             $r->post('/announcements/{id}/acknowledge', [$a, 'acknowledge']);
             $r->post('/announcements/{id}/remind', [$a, 'remind']);
             $r->post('/announcements/{id}/withdraw', [$a, 'withdraw']);
+        });
+
+        $r->group(['perm:workflows.use'], static function (Router $r) {
+            $w = WorkflowController::class;
+            $r->get('/workflows', [$w, 'index']);
+            $r->get('/workflows/new', [$w, 'choose']);
+            $r->get('/workflows/new/{id}', [$w, 'newForm']);
+            $r->post('/workflows/new/{id}', [$w, 'create']);
+            $r->get('/workflows/attachments/{id}', [$w, 'attachment']);
+            $r->get('/workflows/attachments/{id}/thumb', [$w, 'thumb']);
+            $r->get('/workflows/{id}', [$w, 'show']);
+            $r->get('/workflows/{id}/edit', [$w, 'editForm']);
+            $r->post('/workflows/{id}', [$w, 'update']);
+            $r->post('/workflows/{id}/decide', [$w, 'decide']);
+            $r->post('/workflows/{id}/cancel', [$w, 'cancel']);
+            $r->post('/workflows/{id}/reassign', [$w, 'reassign']);
+        });
+
+        $r->group(['perm:workflows.manage'], static function (Router $r) {
+            $w = WorkflowController::class;
+            $r->get('/admin/workflow-types', [$w, 'types']);
+            $r->get('/admin/workflow-types/new', [$w, 'typeForm']);
+            $r->post('/admin/workflow-types', [$w, 'saveType']);
+            $r->get('/admin/workflow-types/{id}', [$w, 'typeForm']);
+            $r->post('/admin/workflow-types/{id}', [$w, 'saveType']);
         });
 
         $r->group(['perm:documents.use'], static function (Router $r) {

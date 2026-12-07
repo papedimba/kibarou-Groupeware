@@ -46,7 +46,7 @@ final class ChatAttachmentService
 
     /**
      * Contrôle, réduit et range un fichier envoyé (messagerie, tâches) ; ne l'enregistre pas en base.
-     * @param array<string,mixed> $file entrée de $_FILES @param 'chat'|'tasks'|'announcements' $area
+     * @param array<string,mixed> $file entrée de $_FILES @param 'chat'|'tasks'|'announcements'|'workflows' $area
      * @return array<string,mixed> original_name, kind, stored_path, thumb_path, mime, size, width, height, created_at
      */
     public function process(array $file, string $area): array
@@ -69,7 +69,7 @@ final class ChatAttachmentService
             throw $this->fail(self::MSG_OLD);
         }
         $mime = (string) (new \finfo(FILEINFO_MIME_TYPE))->file($tmp);
-        $base = (in_array($area, ['tasks', 'announcements'], true) ? $area : 'chat') . '/' . gmdate('Y/m') . '/' . bin2hex(random_bytes(16));
+        $base = (in_array($area, ['tasks', 'announcements', 'workflows'], true) ? $area : 'chat') . '/' . gmdate('Y/m') . '/' . bin2hex(random_bytes(16));
         $row = ['original_name' => $name, 'created_at' => now_utc()];
 
         if ($isPhoto && in_array($mime, self::IMAGE_TYPES, true)) {
@@ -90,7 +90,7 @@ final class ChatAttachmentService
     /** Chemin absolu d'un fichier stocké ; refuse tout chemin hors des dossiers de la messagerie et des tâches. */
     public function absolutePath(?string $relative): ?string
     {
-        if ($relative === null || !preg_match('#^(chat|tasks|announcements)/\d{4}/\d{2}/[a-f0-9]{32}(-t)?\.(webp|bin)$#', $relative)) {
+        if ($relative === null || !preg_match('#^(chat|tasks|announcements|workflows)/\d{4}/\d{2}/[a-f0-9]{32}(-t)?\.(webp|bin)$#', $relative)) {
             return null;
         }
         $path = $this->privateDir . '/' . $relative;

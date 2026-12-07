@@ -1,6 +1,6 @@
 # Lot 9 — Workflows (demandes avec circuit de validation) : conception
 
-Statut : proposé le 07/12/2026, en attente de validation des 4 choix.
+Statut : approuvé le 07/12/2026 (4 choix validés).
 Références : PLAN.md (lot 9 : définitions configurables, étapes, validateurs, demandes, historique ; modèles congé, matériel, véhicule, informatique) ; services et responsables (lots 1-2) ; statut du jour de l'annuaire (lot 2, « congé ») ; notifications, email et push (lots 3, 3b) ; pièces jointes contrôlées (lot 4b) ; module `workflows` déjà déclaré (désactivé) en base.
 
 ## 1. Intention

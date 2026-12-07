@@ -47,6 +47,9 @@ $nav = static function (string $path, string $icon, string $label) use ($current
             <?php if (can('announcements.view')): ?>
                 <a href="<?= e(url('/announcements')) ?>"<?= str_starts_with($currentPath, '/announcements') ? ' class="active" aria-current="page"' : '' ?>><i data-lucide="megaphone" aria-hidden="true"></i>Annonces<?php $announcementsUnread ??= 0; ?><?php if ($announcementsUnread > 0): ?><span class="kb-nav-badge"><?= $announcementsUnread > 99 ? '99+' : (int) $announcementsUnread ?></span><span class="visually-hidden">, <?= (int) $announcementsUnread ?> non lue<?= $announcementsUnread > 1 ? 's' : '' ?></span><?php endif; ?></a>
             <?php endif; ?>
+            <?php if (can('workflows.use')): ?>
+                <a href="<?= e(url('/workflows')) ?>"<?= str_starts_with($currentPath, '/workflows') ? ' class="active" aria-current="page"' : '' ?>><i data-lucide="clipboard-check" aria-hidden="true"></i>Demandes<?php $workflowsTodo ??= 0; ?><?php if ($workflowsTodo > 0): ?><span class="kb-nav-badge"><?= $workflowsTodo > 99 ? '99+' : (int) $workflowsTodo ?></span><span class="visually-hidden">, <?= (int) $workflowsTodo ?> à valider</span><?php endif; ?></a>
+            <?php endif; ?>
             <?php if (can('documents.use')): ?><?= $nav('/documents', 'folder-open', 'Documents') ?><?php endif; ?>
             <?php if (can('directory.view')): ?><?= $nav('/directory', 'contact', 'Annuaire') ?><?php endif; ?>
             <?= $nav('/profile', 'user', 'Mon profil') ?>
@@ -59,6 +62,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
                     <?= $nav('/admin/positions', 'briefcase', 'Fonctions') ?>
                 <?php endif; ?>
                 <?php if (can('roles.manage')): ?><?= $nav('/admin/roles', 'key-round', 'Rôles et permissions') ?><?php endif; ?>
+                <?php if (can('workflows.manage')): ?><?= $nav('/admin/workflow-types', 'clipboard-check', 'Types de demande') ?><?php endif; ?>
                 <?php if (can('audit.view')): ?><?= $nav('/admin/audit', 'scroll-text', 'Journal d\'audit') ?><?php endif; ?>
             <?php endif; ?>
         </nav>

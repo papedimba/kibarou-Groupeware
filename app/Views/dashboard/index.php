@@ -26,6 +26,14 @@ $value = static fn (?string $v): string => $v !== null && $v !== '' ? e($v) : '<
     </section>
 <?php endforeach; ?>
 
+<?php if (($workflowsTodo ?? 0) > 0): ?>
+    <section class="kb-wf-todo" aria-label="Demandes à valider">
+        <i data-lucide="clipboard-check" aria-hidden="true"></i>
+        <p class="m-0"><strong><?= (int) $workflowsTodo ?> demande<?= $workflowsTodo > 1 ? 's' : '' ?></strong> attend<?= $workflowsTodo > 1 ? 'ent' : '' ?> votre validation.</p>
+        <a class="btn btn-primary" href="<?= e(url('/workflows?tab=todo')) ?>">Voir</a>
+    </section>
+<?php endif; ?>
+
 <?php if (can('directory.view')): ?>
     <section class="card mb-4" aria-labelledby="today-title">
         <h2 class="card-header h6 m-0" id="today-title">Où êtes-vous aujourd'hui ?</h2>

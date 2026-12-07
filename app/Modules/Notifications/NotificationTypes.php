@@ -33,6 +33,9 @@ final class NotificationTypes
         'announcement.published' => ['label' => 'Nouvelle annonce', 'email' => 'digest', 'browser' => true, 'mandatory' => false],
         'announcement.important' => ['label' => 'Annonce importante à confirmer', 'email' => 'immediate', 'browser' => true, 'mandatory' => true],
         'announcement.reminder' => ['label' => 'Rappel d\'une annonce non lue', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
+        'workflow.to_approve' => ['label' => 'Demande à valider', 'email' => 'immediate', 'browser' => true, 'mandatory' => true],
+        'workflow.decided' => ['label' => 'Décision sur une demande', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
+        'workflow.reminder' => ['label' => 'Rappel d\'une demande à valider', 'email' => 'immediate', 'browser' => true, 'mandatory' => false],
         'task.due' => ['label' => 'Tâche à rendre aujourd\'hui', 'email' => 'off', 'browser' => true, 'mandatory' => false],
     ];
 
