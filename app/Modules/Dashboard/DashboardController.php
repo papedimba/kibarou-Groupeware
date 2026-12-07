@@ -15,6 +15,12 @@ final class DashboardController extends Controller
     {
         $user = $this->user();
         $db = $this->app->db();
+        // L'accueil est la page la plus vue : c'est ici qu'on remarque une tâche planifiée arrêtée (elle ne peut pas le signaler elle-même).
+        try {
+            (new \App\Services\SystemMonitor($this->app))->alertIfCronLate();
+        } catch (\Throwable $e) {
+            $this->app->logger()->error('Alerte CRON : ' . $e->getMessage());
+        }
         $me = $db->fetch(
             "SELECT d.name AS department, p.title AS position, CONCAT(m.first_name, ' ', m.last_name) AS manager
              FROM users u

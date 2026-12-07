@@ -896,3 +896,12 @@ a.kb-doc-name:hover { text-decoration: underline; }
 .kb-wf-row { display: grid; grid-template-columns: 2fr 1.4fr 2fr auto; gap: .5rem; align-items: end; padding: .5rem 0; border-bottom: 1px solid var(--kb-gray-200); }
 .kb-wf-row .form-control, .kb-wf-row .form-select { min-height: 44px; }
 @media (max-width: 767.98px) { .kb-wf-row { grid-template-columns: 1fr; } }
+
+/* --- Durcissement (lot 10) --- */
+.kb-check { display: flex; gap: .75rem; align-items: flex-start; }
+.kb-check > svg { flex-shrink: 0; margin-top: .15rem; }
+.kb-check-ok > svg { color: #17803d; }
+.kb-check-warn > svg { color: #b45309; }
+.kb-check-danger > svg { color: #a61b1b; }
+.kb-check-info > svg { color: var(--kb-blue); }
+.kb-check .small { overflow-wrap: anywhere; }

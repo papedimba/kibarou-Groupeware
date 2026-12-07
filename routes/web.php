@@ -277,6 +277,12 @@ return static function (Router $r): void {
                 $r->post('/admin/positions/{id}', [OrganizationController::class, 'savePosition']);
             });
 
+            $r->group(['perm:backups.manage'], static function (Router $r) {
+                $r->get('/admin/backups', [AdminController::class, 'backups']);
+                $r->post('/admin/backups', [AdminController::class, 'runBackup']);
+                $r->post('/admin/backups/download', [AdminController::class, 'downloadBackup']);
+            });
+
             $r->group(['perm:roles.manage'], static function (Router $r) {
                 $r->get('/admin/roles', [RolesController::class, 'index']);
                 $r->get('/admin/roles/create', [RolesController::class, 'form']);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Admin;
 
 use App\Core\Controller;
+use App\Core\HttpException;
 use App\Core\Paginator;
 use App\Core\Request;
 use App\Core\Response;
@@ -33,6 +34,7 @@ final class AdminController extends Controller
             'chatStorageWarn' => (int) $stats['chat_storage'] > (int) $this->app->config('chat.storage_warn_mb', 2000) * 1024 * 1024,
             'docUsage' => array_values(array_filter($this->app->documents()->usage(), static fn ($s) => (int) $s['files'] > 0)),
             'recent' => can('audit.view') ? $this->auditRows(1, 10, [])->items : [],
+            'checks' => (new \App\Services\SystemMonitor($this->app))->checks(),
         ]);
     }
 
@@ -44,6 +46,49 @@ final class AdminController extends Controller
             'logs' => $this->auditRows($request->int('page', 1), 50, $filters),
             'filters' => $filters,
         ]);
+    }
+
+    public function backups(Request $request): Response
+    {
+        return $this->view('admin/backups', ['currentPath' => '/admin/backups', 'backups' => $this->app->backups()->list(),
+            'lastError' => $this->app->backups()->setting('backup_last_error')]);
+    }
+
+    public function runBackup(Request $request): Response
+    {
+        try {
+            $name = $this->app->backups()->run();
+        } catch (\Throwable $e) {
+            $this->app->logger()->error('Sauvegarde manuelle : ' . $e->getMessage());
+            return $this->redirect('/admin/backups', 'La sauvegarde a échoué : ' . $e->getMessage(), 'danger');
+        }
+        $this->app->audit()->log((int) $this->user()['id'], 'backup.created', null, null, ['file' => $name]);
+        return $this->redirect('/admin/backups', 'Sauvegarde créée.');
+    }
+
+    /** Téléchargement d'une sauvegarde ou de la clé : mot de passe redemandé, noté au journal d'audit. */
+    public function downloadBackup(Request $request): Response
+    {
+        $user = $this->user();
+        if (!password_verify((string) $request->input('password', ''), (string) $user['password_hash'])) {
+            $this->app->audit()->log((int) $user['id'], 'backup.download_refused', null, null, []);
+            return $this->redirect('/admin/backups', 'Mot de passe incorrect.', 'danger');
+        }
+        $response = new Response();
+        $response->headers['Content-Type'] = 'application/octet-stream';
+        $response->headers['Cache-Control'] = 'no-store';
+        if ($request->str('what') === 'key') {
+            $this->app->audit()->log((int) $user['id'], 'backup.key_downloaded', null, null, []);
+            $response->body = bin2hex($this->app->appKey()->master()) . "\n";
+            $response->headers['Content-Disposition'] = 'attachment; filename="kibarou-app.key"';
+            return $response;
+        }
+        $name = $request->str('name');
+        $path = $this->app->backups()->path($name) ?? throw new HttpException(404);
+        $this->app->audit()->log((int) $user['id'], 'backup.downloaded', null, null, ['file' => $name]);
+        $response->file = $path;
+        $response->headers['Content-Disposition'] = 'attachment; filename="' . $name . '"';
+        return $response;
     }
 
     /** @param array{action?:string,user_id?:int} $filters */

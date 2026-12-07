@@ -1,5 +1,5 @@
 <?php
-/** @var array<string,mixed> $stats @var string|null $cronLast @var bool $chatStorageWarn @var list<array<string,mixed>> $recent @var list<array<string,mixed>> $docUsage */
+/** @var array<string,mixed> $stats @var string|null $cronLast @var bool $chatStorageWarn @var list<array<string,mixed>> $recent @var list<array<string,mixed>> $docUsage @var list<array{label:string,status:string,detail:string}> $checks */
 $this->layout('layouts/app', ['title' => 'Administration', 'breadcrumbs' => [['Administration', null]]]);
 $cronLate = $cronLast === null || strtotime($cronLast . ' UTC') < time() - 1800;
 $cards = [
@@ -35,6 +35,17 @@ $cards = [
         </div>
     <?php endforeach; ?>
 </div>
+<section class="card mb-4" aria-labelledby="status-title">
+    <h2 class="card-header h6 m-0" id="status-title">État du système</h2>
+    <ul class="list-group list-group-flush">
+        <?php foreach ($checks as $c): [$icon, $word] = ['ok' => ['check-circle', 'OK'], 'warn' => ['alert-triangle', 'À surveiller'], 'danger' => ['x-circle', 'Problème'], 'info' => ['info', 'Information']][$c['status']]; ?>
+            <li class="list-group-item kb-check kb-check-<?= e($c['status']) ?>">
+                <i data-lucide="<?= $icon ?>" aria-hidden="true"></i>
+                <div><strong><?= e($c['label']) ?></strong> <span class="visually-hidden">(<?= $word ?>)</span><br><span class="small"><?= e($c['detail']) ?></span></div>
+            </li>
+        <?php endforeach; ?>
+    </ul>
+</section>
 <?php if ($docUsage !== []): ?>
     <div class="card mb-4">
         <h2 class="card-header h6 m-0">Documents : espace disque par espace</h2>

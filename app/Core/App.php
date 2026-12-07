@@ -188,6 +188,16 @@ final class App
         return $this->service(ChannelService::class, fn () => new ChannelService($this->db(), $this->chat(), $this->rbac(), $this->audit()));
     }
 
+    public function appKey(): \App\Services\AppKey
+    {
+        return $this->service(\App\Services\AppKey::class, fn () => new \App\Services\AppKey($this->config['paths']['storage'] . '/private', (string) \App\Core\Env::get('APP_KEY', '')));
+    }
+
+    public function backups(): \App\Services\BackupService
+    {
+        return $this->service(\App\Services\BackupService::class, fn () => new \App\Services\BackupService($this->db(), $this->appKey(), $this->config['paths']['storage'] . '/private/backups', (string) $this->config['app']['timezone']));
+    }
+
     public function chatAttachments(): ChatAttachmentService
     {
         return $this->service(ChatAttachmentService::class, fn () => new ChatAttachmentService($this->db(), $this->config['paths']['storage'] . '/private'));

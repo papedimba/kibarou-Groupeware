@@ -1,6 +1,6 @@
 # Lot 10 — Durcissement et mise en production : conception
 
-Statut : proposé le 07/12/2026, en attente de validation des 4 choix.
+Statut : approuvé le 07/12/2026 — choix 2, 3 et 4 tels que proposés ; choix 1 modifié : double authentification **facultative pour tous** (aucune obligation, y compris pour les administrateurs).
 Références : PLAN.md (lot 10 : revue de sécurité, tests de charge du polling, sauvegardes automatisées, PWA hors ligne) ; docs/SECURITY.md (points ouverts : 2FA des super administrateurs, IP derrière un proxy, `composer audit`) ; docs/DEPLOYMENT.md §8 (script de sauvegarde chiffrée promis) ; indicateur « en train d'écrire » reporté au lot 10 (lot 4c).
 
 ## 1. Intention
@@ -41,13 +41,13 @@ Mutualisé Likuid : pas d'accès root, `exec()`/`mysqldump` peut-être indisponi
 ### 5.1 Double authentification
 - Migration 0018 : `users.totp_secret` (chiffré avec `APP_KEY`), `users.totp_enabled_at`, table `user_recovery_codes` (hachés), table `trusted_devices` (jeton haché, expiration 30 jours).
 - TOTP RFC 6238 (SHA-1, 30 s, 6 chiffres, tolérance ±1 pas) implémenté en PHP (pas de dépendance), anti-rejeu : un code déjà utilisé est refusé.
-- Connexion : mot de passe correct → si 2FA active, étape « Code de vérification » (session intermédiaire, 5 minutes, 5 essais, limitation déjà en place) ; si le rôle l'exige et la 2FA n'est pas encore activée → mise en place obligatoire avant tout accès.
+- Connexion : mot de passe correct → si 2FA active (et appareil non reconnu), étape « Code de vérification » (session intermédiaire, 5 minutes, 5 essais). Personne n'est obligé de l'activer ; la page État du système indique les administrateurs qui ne l'ont pas activée (recommandation).
 - QR code généré côté serveur en SVG (sans service externe) + clé affichée pour saisie manuelle.
 
 ### 5.2 Sauvegardes
 - `cron:run` : une fois par nuit (après 2 h, heure de Bamako), export SQL en PHP (structure + données, par lots), compressé (gzip) puis chiffré (`openssl_encrypt` AES-256-GCM, clé `BACKUP_KEY` dans `.env`, générée par l'installation ou la mise à jour) ; rotation automatique.
 - Outil de restauration : `php bin/console backup:restore <fichier>` (déchiffre et importe) et `backup:decrypt` (pour importer via phpMyAdmin).
-- Page *Administration › Sauvegardes* (super administrateur, 2FA requise) : liste, taille, téléchargement, « Lancer une sauvegarde maintenant ».
+- Page *Administration › Sauvegardes* (super administrateur ; mot de passe redemandé avant un téléchargement) : liste, taille, téléchargement, « Lancer une sauvegarde maintenant ».
 
 ### 5.3 Hors ligne
 - `sw.js` : précache de la coque versionnée (CSS, JS, icônes, page hors ligne) ; navigation réseau d'abord, page hors ligne en cas d'échec ; jamais de mise en cache des pages ni des réponses de l'API ; nettoyage des anciens caches à l'activation.

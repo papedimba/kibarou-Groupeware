@@ -63,6 +63,7 @@ $nav = static function (string $path, string $icon, string $label) use ($current
                 <?php endif; ?>
                 <?php if (can('roles.manage')): ?><?= $nav('/admin/roles', 'key-round', 'Rôles et permissions') ?><?php endif; ?>
                 <?php if (can('workflows.manage')): ?><?= $nav('/admin/workflow-types', 'clipboard-check', 'Types de demande') ?><?php endif; ?>
+                <?php if (can('backups.manage')): ?><?= $nav('/admin/backups', 'database-backup', 'Sauvegardes') ?><?php endif; ?>
                 <?php if (can('audit.view')): ?><?= $nav('/admin/audit', 'scroll-text', 'Journal d\'audit') ?><?php endif; ?>
             <?php endif; ?>
         </nav>

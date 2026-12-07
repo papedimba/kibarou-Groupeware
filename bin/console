@@ -88,6 +88,12 @@ try {
             } catch (Throwable $e) {
                 $app->logger()->error('cron:run push : ' . $e->getMessage()); // ne bloque pas le reste de la tâche
             }
+            $backup = $app->backups()->nightly();
+            if ($backup === 'failed') {
+                $app->logger()->error('cron:run sauvegarde : ' . $app->backups()->setting('backup_last_error'));
+                (new \App\Services\SystemMonitor($app))->alertBackupFailed((string) $app->backups()->setting('backup_last_error'));
+            }
+            $cleaned['backup'] = $backup;
             $app->db()->run(
                 "INSERT INTO settings (`key`, `value`, updated_at) VALUES ('cron_last_run', ?, UTC_TIMESTAMP())
                  ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), updated_at = VALUES(updated_at)",
@@ -95,6 +101,35 @@ try {
             );
             echo sprintf("Récapitulatifs : %d. Emails envoyés : %d, échecs : %d. Nettoyage : %s\n", $digests, $stats['sent'], $stats['failed'], json_encode($cleaned));
             flock($lock, LOCK_UN);
+            break;
+
+        case 'backup:run':
+            echo 'Sauvegarde créée : ' . $app->backups()->run() . "\n";
+            break;
+
+        case 'backup:decrypt':
+            // Pour importer une sauvegarde par phpMyAdmin : produit le fichier .sql en clair (à supprimer ensuite).
+            [$in, $out] = [$argv[2] ?? '', $argv[3] ?? ''];
+            if (!is_file($in) || $out === '' || file_exists($out)) {
+                fwrite(STDERR, "Usage : php bin/console backup:decrypt <sauvegarde.sql.gz.kb> <sortie.sql> (la sortie ne doit pas exister)\n");
+                exit(1);
+            }
+            file_put_contents($out, $app->backups()->decrypt($in));
+            echo "Fichier SQL en clair écrit : $out — supprimez-le après l'import.\n";
+            break;
+
+        case 'backup:restore':
+            $in = $argv[2] ?? '';
+            if (!is_file($in)) {
+                fwrite(STDERR, "Usage : php bin/console backup:restore <sauvegarde.sql.gz.kb>\n");
+                exit(1);
+            }
+            $app->backups()->decrypt($in); // vérifie la clé et le fichier avant de toucher à la base
+            if (prompt('Toutes les données actuelles seront remplacées. Tapez RESTAURER pour continuer') !== 'RESTAURER') {
+                echo "Annulé.\n";
+                break;
+            }
+            echo 'Restauration terminée : ' . $app->backups()->restore($in) . " instructions. Lancez ensuite : php bin/console migrate\n";
             break;
 
         case 'seed:demo':
@@ -111,6 +146,9 @@ try {
               migrate        Applique les migrations en attente
               admin:create   Crée le premier super administrateur (interactif)
               cron:run       Envoi des emails en file + nettoyage (à planifier toutes les 5 minutes)
+              backup:run     Sauvegarde chiffrée de la base maintenant
+              backup:decrypt Déchiffre une sauvegarde en fichier .sql (import phpMyAdmin)
+              backup:restore Restaure une sauvegarde (remplace toutes les données)
               seed:demo      Charge des données de démonstration (hors production)
 
             TXT;
