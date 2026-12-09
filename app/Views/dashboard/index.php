@@ -2,7 +2,7 @@
 /**
  * Accueil (lot 11) : bandeau et compteurs, accès rapides, agenda du jour, annonces, tâches, activité, équipe présente.
  * @var array<string,mixed> $currentUser @var array<string,mixed>|null $alerts @var list<array<string,mixed>> $contacts
- * @var array<string,mixed>|null $myStatus @var array<string,string> $errors @var array<string,mixed> $old @var list<array<string,mixed>> $team
+ * @var array<string,string> $errors @var array<string,mixed> $old @var list<array<string,mixed>> $team
  * @var array{pending:list<array<string,mixed>>,latest:list<array<string,mixed>>} $announcements
  * @var list<array{n:int,label:string,short:string,url:string,icon:string,tone:string}> $counters @var list<array<string,mixed>> $today
  * @var list<array<string,mixed>> $activity @var list<array<string,mixed>> $colleagues @var list<array<string,mixed>> $myTasks
@@ -37,14 +37,6 @@ $hasPhoto = is_file(dirname(__DIR__, 3) . '/public/assets/img/home-hero.webp');
                 <p class="m-0"><?= e($todayLabel) ?><span class="kb-long"> · votre espace de travail, en un seul endroit.</span></p>
             </div>
         </div>
-        <?php if (can('directory.view')): ?>
-            <details class="kb-hero-status"<?= $errors !== [] ? ' open' : '' ?>>
-                <summary><i data-lucide="map-pin" aria-hidden="true"></i> <?= $myStatus !== null ? e($myStatus['label'] . ($myStatus['site_label'] ? ' · ' . $myStatus['site_label'] : '')) : 'Où êtes-vous aujourd\'hui ?' ?></summary>
-                <div class="kb-hero-status-panel">
-                    <?= $this->partial('partials/presence_form', ['targetId' => null, 'status' => $myStatus, 'returnTo' => '/', 'errors' => $errors, 'old' => $old, 'idPrefix' => 'home']) ?>
-                </div>
-            </details>
-        <?php endif; ?>
     </div>
     <form class="kb-hero-search" method="get" action="<?= e(url('/search')) ?>" role="search">
         <label class="visually-hidden" for="kb-hero-q">Rechercher</label>

@@ -119,9 +119,8 @@ async function minBorderContrast(p, selector) {
     await mobile.goto(base + path);
     assert.deepStrictEqual(await smallTargets(mobile), [], `cibles >= 44 px sur ${path}`);
   }
-  await mobile.goto(base + '/');
-  await mobile.click('.kb-hero-status > summary');
-  await mobile.click('label[for=home-st-office]');
+  await mobile.goto(base + '/profile');
+  await mobile.click('label[for=profil-st-office]');
   await Promise.all([mobile.waitForNavigation(), mobile.click('button:has-text("Enregistrer le statut")')]);
   await mobile.goto(base + '/directory');
   const me = mobile.locator('.kb-person', { hasText: 'Pape Dimba' });

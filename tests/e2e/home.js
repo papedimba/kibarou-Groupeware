@@ -29,10 +29,7 @@ const assert = require('assert');
       await page.waitForFunction(() => document.querySelector('[data-carousel-pos]').textContent.startsWith('2'));
     }
 
-    // Statut du jour : le panneau s'ouvre depuis le bandeau.
-    await page.click('.kb-hero-status > summary');
-    assert.ok(await page.locator('.kb-hero-status-panel').isVisible(), 'panneau du statut');
-    await page.click('.kb-hero-status > summary');
+    assert.strictEqual(await page.locator('.kb-hero-status').count(), 0, "plus de « Où êtes-vous aujourd'hui ? » sur l'accueil");
 
     if (name === 'téléphone') {
       assert.ok(await page.locator('.kb-tabbar').isVisible(), "barre d'onglets");
